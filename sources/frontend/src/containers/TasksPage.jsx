@@ -5,7 +5,9 @@ import { errorMessage } from '../api/ApiError.js'
 import TaskList from '../components/TaskList.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import Notice from '../components/Notice.jsx'
-import TaskForm from '../components/TaskForm.jsx'
+import TaskFormDialog from '../components/TaskFormDialog.jsx'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faPlus } from '@fortawesome/free-solid-svg-icons'
 import SearchBar from '../components/SearchBar.jsx'
 import { useDebouncedValue } from '../hooks/useDebouncedValue.js'
 import { normalizeSearch } from '../lib/searchQuery.js'
@@ -41,6 +43,22 @@ export default function TasksPage() {
   const fieldErrors = {}
   if (isValidation) {
     for (const { field, message } of create.error.errors ?? []) fieldErrors[field] ??= message
+  }
+
+  const [creating, setCreating] = useState(false)
+  // Al abrir y al cerrar se limpia la mutación para no arrastrar errores anteriores
+  const openCreate = () => {
+    create.reset()
+    setCreating(true)
+  }
+  const closeCreate = () => {
+    setCreating(false)
+    create.reset()
+  }
+  // Resuelve → cerrar; rechaza → sigue abierto con el error (TaskForm lo captura)
+  const submitCreate = async (values) => {
+    await create.mutateAsync(values)
+    closeCreate()
   }
 
   const toggle = useToggleTask()
@@ -111,7 +129,7 @@ export default function TasksPage() {
   } else if (isError && !isFetchNextPageError && tasks.length === 0) {
     body = <Notice kind="error" message={errorMessage(error)} onRetry={refetch} />
   } else if (tasks.length === 0) {
-    body = <EmptyState q={activeQ || undefined} />
+    body = <EmptyState q={activeQ || undefined} onCreate={openCreate} />
   } else {
     body = (
       <>
@@ -135,19 +153,31 @@ export default function TasksPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
       <h1 ref={headingRef} tabIndex={-1} className="mb-4 text-xl font-semibold text-slate-900 focus:outline-none">Tus tareas</h1>
-      <SearchBar value={text} onChange={setText} error={valid ? undefined : SEARCH_ERROR} />
-      <TaskForm onSubmit={(v) => create.mutateAsync(v)} pending={create.isPending} fieldErrors={fieldErrors} />
-      {create.isError && !isValidation && (
-        <div className="mb-4">
-          <Notice kind="error" message={errorMessage(create.error)} onClose={create.reset} />
-        </div>
-      )}
+      <div className="mb-4 flex items-start gap-2">
+        <SearchBar value={text} onChange={setText} error={valid ? undefined : SEARCH_ERROR} />
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex shrink-0 items-center gap-2 rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 sm:px-4"
+        >
+          <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">Agregar tarea</span>
+        </button>
+      </div>
       {actionNotice && (
         <div className="mb-4">
           <Notice kind={actionNotice.kind} message={actionNotice.message} onClose={() => setActionNotice(null)} />
         </div>
       )}
       {body}
+      <TaskFormDialog
+        open={creating}
+        onSubmit={submitCreate}
+        onClose={closeCreate}
+        pending={create.isPending}
+        fieldErrors={fieldErrors}
+        error={create.isError && !isValidation ? errorMessage(create.error) : undefined}
+      />
       <ConfirmDialog
         open={toDelete !== null}
         title={toDelete?.title ?? ''}

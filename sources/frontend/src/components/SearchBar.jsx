@@ -4,7 +4,7 @@ import { faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons'
 // Presentacional: campo controlado; el padre decide cuándo y cómo buscar
 export default function SearchBar({ value, onChange, error }) {
   return (
-    <div className="mb-4">
+    <div className="min-w-0 flex-1">
       <label htmlFor="task-search" className="sr-only">
         Buscar tareas
       </label>

@@ -69,4 +69,23 @@ describe('TaskForm', () => {
     render(<TaskForm onSubmit={vi.fn()} pending />)
     expect(screen.getByRole('button', { name: 'Agregar' })).toBeDisabled()
   })
+
+  it('«Cancelar» llama a onCancel; sin onCancel no hay botón', async () => {
+    const onCancel = vi.fn()
+    const { rerender } = render(<TaskForm onSubmit={vi.fn()} onCancel={onCancel} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    rerender(<TaskForm onSubmit={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument()
+  })
+
+  it('«Cancelar» desactivado mientras pending', () => {
+    render(<TaskForm onSubmit={vi.fn()} onCancel={vi.fn()} pending />)
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+  })
+
+  it('error general se muestra con role=alert', () => {
+    render(<TaskForm onSubmit={vi.fn()} error="Demasiadas peticiones, prueba en 30 s" />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Demasiadas peticiones, prueba en 30 s')
+  })
 })

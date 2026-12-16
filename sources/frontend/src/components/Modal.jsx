@@ -3,6 +3,13 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+// El selector de [tabindex] también casa con desactivados u ocultos: se filtran aquí
+// (sin getClientRects, que en jsdom siempre está vacío)
+const focusables = (panel) =>
+  [...panel.querySelectorAll(FOCUSABLE)].filter(
+    (el) => !el.disabled && !el.closest('[hidden]') && el.type !== 'hidden',
+  )
+
 // Diálogo modal accesible (D18): retiene el foco, Escape cierra salvo con `locked`
 // y al cerrar devuelve el foco a quien lo tenía al abrir (si sigue en el DOM)
 export default function Modal({ open, labelledBy, onClose, locked = false, initialFocusRef, children }) {
@@ -16,7 +23,7 @@ export default function Modal({ open, labelledBy, onClose, locked = false, initi
     if (!open) return undefined
     const opener = document.activeElement
     const panel = panelRef.current
-    const first = panel?.querySelector(FOCUSABLE)
+    const first = panel ? focusables(panel)[0] : undefined
     ;(initialFocusRef?.current ?? first ?? panel)?.focus()
     return () => {
       if (opener?.isConnected) opener.focus()
@@ -32,7 +39,7 @@ export default function Modal({ open, labelledBy, onClose, locked = false, initi
       }
       if (e.key !== 'Tab') return
       const panel = panelRef.current
-      const items = panel ? [...panel.querySelectorAll(FOCUSABLE)] : []
+      const items = panel ? focusables(panel) : []
       if (items.length === 0) {
         e.preventDefault()
         panel?.focus()

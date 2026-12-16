@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import EmptyState from './EmptyState.jsx'
 
 describe('EmptyState', () => {
@@ -10,5 +11,15 @@ describe('EmptyState', () => {
   it('con búsqueda indica que no hay resultados', () => {
     render(<EmptyState q="pan" />)
     expect(screen.getByText('No hay tareas con «pan».')).toBeInTheDocument()
+  })
+  it('sin búsqueda y con onCreate muestra «Agregar tarea», que lo invoca', async () => {
+    const onCreate = vi.fn()
+    render(<EmptyState onCreate={onCreate} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar tarea' }))
+    expect(onCreate).toHaveBeenCalledTimes(1)
+  })
+  it('con búsqueda no muestra el botón', () => {
+    render(<EmptyState q="pan" onCreate={vi.fn()} />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 })

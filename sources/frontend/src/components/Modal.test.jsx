@@ -85,4 +85,22 @@ describe('Modal', () => {
     await user.click(screen.getByRole('button', { name: 'Cerrar' }))
     expect(screen.getByRole('button', { name: 'Abrir' })).toHaveFocus()
   })
+
+  it('el ciclo de Tab omite botones desactivados y elementos ocultos', async () => {
+    const user = userEvent.setup()
+    render(
+      <Modal open labelledBy="t" onClose={() => {}}>
+        <h2 id="t">T</h2>
+        <button>Uno</button>
+        <button>Dos</button>
+        <button disabled>Muerto</button>
+        <div tabIndex={0} hidden>Oculto</div>
+        <div hidden><a href="#x">Dentro</a></div>
+      </Modal>,
+    )
+    await user.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Dos' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Uno' })).toHaveFocus()
+  })
 })

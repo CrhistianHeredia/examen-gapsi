@@ -6,7 +6,7 @@ const TITLE_MAX = 120
 const DESCRIPTION_MAX = 1000
 
 // Presentacional: formulario controlado; el padre decide qué hacer con onSubmit
-export default function TaskForm({ onSubmit, pending = false, fieldErrors = {} }) {
+export default function TaskForm({ onSubmit, pending = false, fieldErrors = {}, onCancel, error }) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [emptyTitle, setEmptyTitle] = useState(false)
@@ -40,7 +40,7 @@ export default function TaskForm({ onSubmit, pending = false, fieldErrors = {} }
   const border = (err) => (err ? 'border-red-500' : 'border-slate-300')
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="mb-6 flex flex-col gap-3">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
       <div>
         <label htmlFor="task-title" className="mb-1 block text-sm font-medium text-slate-800">
           Título
@@ -83,14 +83,31 @@ export default function TaskForm({ onSubmit, pending = false, fieldErrors = {} }
           <span className="text-slate-600">{`${description.length}/${DESCRIPTION_MAX}`}</span>
         </div>
       </div>
-      <button
-        type="submit"
-        disabled={pending}
-        className="inline-flex items-center gap-2 self-start rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 disabled:opacity-60"
-      >
-        <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
-        Agregar
-      </button>
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={pending}
+            className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={pending}
+          className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 disabled:opacity-60"
+        >
+          <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
+          Agregar
+        </button>
+      </div>
     </form>
   )
 }

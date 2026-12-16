@@ -10,6 +10,7 @@ const created = { id: 'n', title: 'Nueva', description: 'd', completed: false, c
 const listTasks = () => vi.fn().mockResolvedValue({ items: [old], nextCursor: null })
 
 const fill = async (title = 'Nueva') => {
+  await userEvent.click(await screen.findByRole('button', { name: 'Agregar tarea' }))
   await userEvent.type(await screen.findByLabelText('Título'), title)
   await userEvent.click(screen.getByRole('button', { name: 'Agregar' }))
 }
@@ -24,7 +25,7 @@ describe('crear tarea', () => {
     await screen.findByText('Nueva')
     const items = screen.getAllByRole('listitem')
     expect(within(items[0]).getByText('Nueva')).toBeInTheDocument()
-    expect(screen.getByLabelText('Título')).toHaveValue('')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('400 con errors[title] muestra el mensaje bajo el título', async () => {
@@ -37,13 +38,15 @@ describe('crear tarea', () => {
     expect(screen.getByLabelText('Título')).toHaveValue('Nueva')
   })
 
-  it('otro error muestra aviso y se puede cerrar', async () => {
+  it('otro error muestra aviso en el diálogo y se descarta al cerrarlo', async () => {
     const createTask = vi.fn().mockRejectedValue(new ApiError({ status: 500, title: 'Boom' }))
     renderWithProviders(<TasksPage />, { repository: { listTasks: listTasks(), createTask } })
     await screen.findByText('Vieja')
     await fill()
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar tarea' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -52,6 +55,7 @@ describe('crear tarea', () => {
     const createTask = vi.fn().mockReturnValue(new Promise((r) => (resolve = r)))
     renderWithProviders(<TasksPage />, { repository: { listTasks: listTasks(), createTask } })
     await screen.findByText('Vieja')
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar tarea' }))
     await userEvent.type(screen.getByLabelText('Título'), 'Nueva')
     await userEvent.dblClick(screen.getByRole('button', { name: 'Agregar' }))
     expect(createTask).toHaveBeenCalledTimes(1)
