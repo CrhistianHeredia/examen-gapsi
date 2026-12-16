@@ -7,7 +7,7 @@ proyecto `gipsatest-cb903`, región `us-central1` (`config.sh`).
 |---|---|
 | `config.sh` | Valores comunes (proyecto, región, servicios, cuentas, `CORS_ORIGIN`, `MIN_INSTANCES`/`MAX_INSTANCES`). Se carga con `source`. |
 | `deploy.sh` | Reglas e índice de Firestore → imágenes en Artifact Registry (etiqueta = commit) → `task-service` privado → `run.invoker` de `sa-gateway` solo sobre `task-service` → `task-gateway` público. Se detiene en el primer error. |
-| `verify.sh` | Comprobaciones sin token de usuario: `401` Problem Details, CORS (incluido el preflight), gzip y servicio Go privado (REQ-30). Solo lee. |
+| `verify.sh` | Comprobaciones sin token de usuario: `401` Problem Details (REST y `POST /graphql`), CORS (incluido el preflight), gzip y servicio Go privado (REQ-30). Solo lee. |
 | `loadtest.mjs` | Prueba de carga con un ID token: N lecturas y N escrituras, p95 del lado del cliente de cada tipo frente a AD-11 (≤ 300 ms / ≤ 500 ms); el valor oficial es el p95 de Cloud Run de `task-gateway`. Se ejecuta en la Fase 4. |
 
 ## Requisitos
@@ -21,7 +21,7 @@ proyecto `gipsatest-cb903`, región `us-central1` (`config.sh`).
 ```bash
 sources/infra/deploy.sh --dry-run                       # muestra los comandos sin ejecutarlos
 sources/infra/deploy.sh                                 # despliegue completo (min 1 / max 3, CPU boost)
-sources/infra/verify.sh                                 # 401, CORS, gzip y REQ-30
+sources/infra/verify.sh                                 # 401 (REST y GraphQL), CORS, gzip y REQ-30
 MIN_INSTANCES=0 sources/infra/deploy.sh --scale-only    # bajar a 0 tras verificar (costo)
 ```
 

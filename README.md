@@ -3,14 +3,14 @@
 Gestor de tareas personal. Cada usuario entra con su cuenta de Google y gestiona solo sus propias tareas: las ve en una lista con scroll infinito, las crea, las busca, las marca como completadas (tachadas) y las elimina con confirmación.
 
 - **Aplicación:** https://gipsatest-cb903.web.app
-- **API (gateway):** https://task-gateway-6623mlq3fa-uc.a.run.app (contrato en [`oas/openapi.yaml`](oas/openapi.yaml))
+- **API (gateway):** https://task-gateway-6623mlq3fa-uc.a.run.app (contrato REST en [`oas/openapi.yaml`](oas/openapi.yaml) y esquema GraphQL en [`oas/schema.graphql`](oas/schema.graphql))
 
 ## Estructura de entregables
 
 | Carpeta | Contenido |
 |---|---|
 | [`sources/`](sources/) | Código fuente: [`frontend/`](sources/frontend/) (React), [`gateway/`](sources/gateway/) (API Gateway Node.js), [`services/tasks/`](sources/services/tasks/) (servicio Go) e [`infra/`](sources/infra/) (despliegue en GCP) |
-| [`oas/`](oas/) | Contrato [`openapi.yaml`](oas/openapi.yaml), fuente de verdad entre front, gateway y servicio |
+| [`oas/`](oas/) | Contrato [`openapi.yaml`](oas/openapi.yaml), fuente de verdad entre front, gateway y servicio, y esquema GraphQL [`schema.graphql`](oas/schema.graphql) |
 | [`scripts-db/`](scripts-db/) | Reglas e índices de Firestore, sus tests y los scripts de estructura, semilla y limpieza |
 | [`ia/`](ia/) | Evidencia de IA: VibeCoding, BMad, SDD y el [inventario](ia/inventario.md) de agentes, skills, MCP, herramientas y prompts |
 | [`video/`](video/) | Video del proceso de desarrollo |
@@ -29,7 +29,7 @@ flowchart LR
 | Capa | Tecnología | Responsabilidad |
 |---|---|---|
 | Front-end | React 19, Vite, Tailwind 4, FontAwesome, TanStack Query, Firebase Auth | Login con Google, header con nombre y correo, lista con scroll infinito, alta en diálogo, completar, eliminar con confirmación, búsqueda y animaciones |
-| API Gateway | Node.js 26, Express 5, firebase-admin | API pública: verifica el token de Google, valida cada petición contra el contrato, limita el uso (`429`), aplica CORS y gzip y orquesta al servicio Go con un timeout de 5 s (`504`) |
+| API Gateway | Node.js 26, Express 5, firebase-admin, GraphQL Yoga | API pública REST y GraphQL: verifica el token de Google, valida cada petición contra el contrato, limita el uso (`429`), aplica CORS y gzip y orquesta al servicio Go con un timeout de 5 s (`504`) |
 | Servicio | Go 1.27, `net/http`, Firestore SDK | Lógica de negocio y acceso a datos: vuelve a verificar el token, asigna el ID, guarda `createdAt` y pagina por cursor |
 | Datos | Firestore Native | `users/{uid}/tasks/{taskId}`; las reglas niegan todo acceso directo de cliente |
 
@@ -50,6 +50,23 @@ Reglas clave:
 | `POST` | `/tasks` | Crea una tarea (`title` obligatorio, `description` opcional) |
 | `PATCH` | `/tasks/{taskId}` | Marca o desmarca la tarea como completada |
 | `DELETE` | `/tasks/{taskId}` | Elimina la tarea |
+| `POST` | `/graphql` | API GraphQL ([`oas/schema.graphql`](oas/schema.graphql)) |
+
+### GraphQL
+
+`POST /graphql` ofrece lo mismo que la API REST sobre el esquema de [`oas/schema.graphql`](oas/schema.graphql): la query `me` (claims del token, sin llamar al servicio Go), la query `tasks(limit, cursor, q)` y las mutations `createTask(input)`, `updateTask(id, completed)` y `deleteTask(id)`. El front-end sigue usando REST.
+
+```bash
+curl -s -X POST http://localhost:8080/graphql \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"query":"{ me { name email } tasks(limit: 5) { items { id title completed } nextCursor } }"}'
+```
+
+- Pide el mismo `Authorization: Bearer` que REST: sin token o con un token inválido responde `401` en Problem Details, antes de llegar a GraphQL.
+- Comparte los límites por usuario con REST: una operación con `tasks` cuenta como lectura (como `GET /tasks`), una mutation como escritura y una que solo pide `me` no cuenta. Al superarlos responde `429` en Problem Details.
+- Para que cada operación equivalga a una petición REST, admite como máximo 1 campo de mutation y 1 campo `tasks` por operación (aunque usen alias o fragmentos); si trae más, responde `400` en Problem Details sin llamar al servicio ni gastar el límite. `me` junto a un `tasks` sigue permitido.
+- Los demás errores van en `errors[]` con `extensions.status` (por ejemplo `400` en errores de sintaxis o validación, `404`, `500` o `504`) y, en validaciones, `extensions.errors` por campo. Los `5xx` no exponen el detalle interno.
+- GraphiQL: en local, abre http://localhost:8080/graphql en el navegador y pega `{"Authorization": "Bearer <token>"}` en la pestaña *Headers*. En Cloud Run está desactivado.
 
 ## Patrones de diseño
 
@@ -64,6 +81,8 @@ Cada patrón está marcado en el código con un comentario `// PATTERN: <Nombre>
 | Gateway | Chain of Responsibility | [`app.js`](sources/gateway/src/app.js) | Cada middleware atiende su parte (log, CORS, límites, auth, validación) y pasa al siguiente |
 | Gateway | Facade/Proxy | [`routes/tasks.js`](sources/gateway/src/routes/tasks.js) | Las rutas públicas no tienen lógica de negocio: delegan en el servicio Go |
 | Gateway | Adapter | [`clients/tasksClient.js`](sources/gateway/src/clients/tasksClient.js) | Traduce llamadas JS al HTTP del servicio Go, con token IAM y timeout |
+| Gateway (GraphQL) | Facade/Proxy | [`graphql/resolvers.js`](sources/gateway/src/graphql/resolvers.js) | Los resolvers no tienen lógica de negocio: delegan en el mismo `TasksClient` que REST con el token del usuario |
+| Gateway (GraphQL) | Adapter | [`graphql/errors.js`](sources/gateway/src/graphql/errors.js) | Traduce los Problem Details del servicio Go a errores GraphQL con `extensions.status` y `extensions.errors` |
 | Servicio Go | Repository | [`task/task.go`](sources/services/tasks/internal/task/task.go), [`store/firestore.go`](sources/services/tasks/internal/store/firestore.go), [`store/memory.go`](sources/services/tasks/internal/store/memory.go) | El dominio depende de una interfaz; hay una implementación en Firestore y otra en memoria para los tests |
 | Servicio Go | Dependency Injection | [`cmd/server/main.go`](sources/services/tasks/cmd/server/main.go), [`task/service.go`](sources/services/tasks/internal/task/service.go) | `main` es la raíz de composición; el servicio recibe el repositorio por constructor |
 | Servicio Go | Factory | [`http/handlers.go`](sources/services/tasks/internal/http/handlers.go) | `New` arma el árbol de handlers (rutas, auth y log) a partir de sus dependencias |
@@ -117,7 +136,7 @@ FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
 npm start
 ```
 
-Por defecto llama al servicio en `http://localhost:8081` y acepta CORS desde `http://localhost:5173`.
+Por defecto llama al servicio en `http://localhost:8081` y acepta CORS desde `http://localhost:5173`. Fuera de Cloud Run sirve GraphiQL en http://localhost:8080/graphql.
 
 ### 5. Front-end (puerto 5173)
 
@@ -176,7 +195,7 @@ Proyecto `gipsatest-cb903`, región `us-central1`. Requiere `gcloud`, Docker y `
 scripts-db/structure.sh --project gipsatest-cb903   # reglas e índice compuesto de Firestore
 sources/infra/deploy.sh --dry-run                   # revisar sin cambiar nada
 sources/infra/deploy.sh                             # imágenes en Artifact Registry + Cloud Run
-sources/infra/verify.sh                             # 401, CORS, gzip e IAM del servicio privado
+sources/infra/verify.sh                             # 401 (REST y GraphQL), CORS, gzip e IAM del servicio privado
 ```
 
 ### Front-end (Firebase Hosting)

@@ -1,5 +1,6 @@
 import { rateLimit } from 'express-rate-limit';
 import { ProblemError } from '../errors/problem.js';
+import { graphqlOperationKind, isGraphQLPath, OPERATION_KIND } from '../graphql/operationKind.js';
 
 /** Topes de AD-10 (peticiones por ventana de 1 min). Los tests pueden reducirlos. */
 export const DEFAULT_LIMITS = Object.freeze({ windowMs: 60_000, ip: 300, reads: 120, writes: 30 });
@@ -9,8 +10,16 @@ export const RATE_LIMIT_DETAIL = 'Se superó el límite de peticiones; reintenta
 const TASKS_PATH = /^\/tasks(\/|$)/;
 const WRITE_METHODS = new Set(['POST', 'PATCH', 'DELETE']);
 
-const isRead = (req) => req.method === 'GET' && TASKS_PATH.test(req.path);
-const isWrite = (req) => WRITE_METHODS.has(req.method) && TASKS_PATH.test(req.path);
+// En /graphql cuenta la operación, no el método HTTP (REQ-49, REQ-50): `tasks`
+// es una lectura, una mutation es una escritura y solo `me`/introspección no
+// cuenta. Mismos contadores que GET /tasks y POST/PATCH/DELETE /tasks.
+const isGraphQL = (req) => isGraphQLPath(req.path) && req.user !== undefined;
+const isRead = (req) =>
+  (req.method === 'GET' && TASKS_PATH.test(req.path)) ||
+  (isGraphQL(req) && graphqlOperationKind(req) === OPERATION_KIND.READ);
+const isWrite = (req) =>
+  (WRITE_METHODS.has(req.method) && TASKS_PATH.test(req.path)) ||
+  (isGraphQL(req) && graphqlOperationKind(req) === OPERATION_KIND.WRITE);
 
 /**
  * Limitador en memoria (AD-10). Emite los headers `RateLimit`/`RateLimit-Policy`
@@ -41,8 +50,9 @@ export function createIpRateLimit({ windowMs, ip }) {
 
 /**
  * Límites por usuario, después de auth: el uid sale de req.user (token
- * verificado, INV-2), nunca de la petición. Lecturas = GET /tasks; escrituras =
- * POST/PATCH/DELETE en /tasks. GET /me no cuenta.
+ * verificado, INV-2), nunca de la petición. Lecturas = GET /tasks y la query
+ * GraphQL `tasks`; escrituras = POST/PATCH/DELETE en /tasks y las mutations
+ * GraphQL. GET /me y la query GraphQL que solo pide `me` no cuentan.
  * @returns {import('express').RequestHandler[]}
  */
 export function createUserRateLimits({ windowMs, reads, writes }) {

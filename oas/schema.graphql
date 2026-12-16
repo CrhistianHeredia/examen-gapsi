@@ -1,0 +1,83 @@
+"""
+Esquema GraphQL del Task Manager, servido por el API Gateway en `POST /graphql`.
+Requiere el mismo `Authorization: Bearer <ID token de Firebase>` que la API REST.
+El usuario sale siempre del token verificado: ningún argumento lleva su `uid`.
+Las reglas de negocio y los límites de uso son los mismos que en `oas/openapi.yaml`.
+"""
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+"Consultas del usuario autenticado."
+type Query {
+  "Datos de la cuenta de Google usada para iniciar sesión (claims del token; no llama al servicio de tareas)."
+  me: User!
+
+  """
+  Página de tareas del usuario, ordenadas por `createdAt` descendente.
+  Equivale a `GET /tasks` con los mismos parámetros y cuenta como lectura en los límites de uso.
+  """
+  tasks(
+    "Tamaño de página (1–50; 20 si se omite)."
+    limit: Int
+    "Cursor opaco devuelto como `nextCursor` en la página anterior."
+    cursor: String
+    "Una palabra completa buscada en título y descripción, sin distinguir mayúsculas ni acentos."
+    q: String
+  ): TaskPage!
+}
+
+"Operaciones que modifican las tareas del usuario. Cada una cuenta como escritura en los límites de uso."
+type Mutation {
+  "Crea una tarea; el `id` y `createdAt` los asigna el sistema."
+  createTask(input: CreateTaskInput!): Task!
+
+  "Marca o desmarca una tarea como completada."
+  updateTask(id: ID!, completed: Boolean!): Task!
+
+  "Elimina una tarea; devuelve `true` si se eliminó."
+  deleteTask(id: ID!): Boolean!
+}
+
+"Usuario autenticado (claims del ID token de Firebase)."
+type User {
+  "Identificador del usuario en Firebase Authentication."
+  uid: ID!
+  "Nombre visible de la cuenta de Google."
+  name: String!
+  "Correo de la cuenta de Google."
+  email: String!
+  "URL de la foto de perfil, si la cuenta la tiene."
+  picture: String
+}
+
+"Tarea del usuario."
+type Task {
+  "ID del documento de Firestore."
+  id: ID!
+  "Título (1–120 caracteres)."
+  title: String!
+  "Descripción (hasta 1000 caracteres); cadena vacía si no se indicó."
+  description: String!
+  "Si la tarea está completada."
+  completed: Boolean!
+  "Instante de creación en UTC (RFC 3339)."
+  createdAt: String!
+}
+
+"Página de tareas paginada por cursor."
+type TaskPage {
+  "Tareas de la página."
+  items: [Task!]!
+  "Cursor de la página siguiente; `null` si no hay más."
+  nextCursor: String
+}
+
+"Datos para crear una tarea."
+input CreateTaskInput {
+  "Título (1–120 caracteres; no puede ser solo espacios)."
+  title: String!
+  "Descripción opcional (hasta 1000 caracteres)."
+  description: String
+}

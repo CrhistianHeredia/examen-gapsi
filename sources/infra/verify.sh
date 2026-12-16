@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Verifica el despliegue sin token de usuario (REQ-30, REQ-36, REQ-37 y 401):
-#   1. el gateway responde 401 Problem Details sin token;
+# Verifica el despliegue sin token de usuario (REQ-30, REQ-36, REQ-37, REQ-46 y 401):
+#   1. el gateway responde 401 Problem Details sin token (REST y POST /graphql);
 #   2. CORS solo para el origen de Hosting (y el preflight no pide token);
 #   3. gzip en respuestas > 1 kB;
 #   4. task-service rechaza llamadas sin IAM y acepta las de sa-gateway.
@@ -63,6 +63,10 @@ status="$(req "$GATEWAY_URL/tasks")"
 ctype="$(header content-type)"
 if [ "$status" = 401 ] && [[ "$ctype" == application/problem+json* ]]; then ok "GET /tasks → 401 $ctype"
 else ko "GET /tasks → $status ($ctype)"; fi
+status="$(req -X POST -H 'Content-Type: application/json' --data '{"query":"{ me { name } }"}' "$GATEWAY_URL/graphql")"
+ctype="$(header content-type)"
+if [ "$status" = 401 ] && [[ "$ctype" == application/problem+json* ]]; then ok "POST /graphql → 401 $ctype"
+else ko "POST /graphql → $status ($ctype)"; fi
 
 echo "2. CORS"
 status="$(req -H 'Origin: https://evil.example' "$GATEWAY_URL/me")"

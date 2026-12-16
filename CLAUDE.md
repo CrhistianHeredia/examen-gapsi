@@ -6,12 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Task manager evaluado contra una lista de requisitos con pesos (ver `ia/PLAN.md`: decisiones, arquitectura, fases y tareas). Responder al usuario en español.
 
-Estado actual: back-end completo con BMad (historias 1–4) y desplegado en Cloud Run: `task-gateway` público y `task-service` privado por IAM; `sources/infra/verify.sh` pasa 7/7. El gateway expone `GET /me`, `GET/POST /tasks` y `PATCH/DELETE /tasks/{taskId}`, con búsqueda `q`, límites de uso (`429`), CORS, gzip y timeout 5 s (`504`). Quedan para la Fase 4 la operación con token real, la escritura 31 → `429` en Cloud Run y el p95 (`sources/infra/loadtest.mjs`). Front-end React implementado por SDD (`ia/sdd/`) en `sources/frontend/`; **actualizar la sección "Comandos" cuando se creen paquetes nuevos**.
+Estado actual: back-end completo con BMad (historias 1–4) y desplegado en Cloud Run: `task-gateway` público y `task-service` privado por IAM; `sources/infra/verify.sh` pasa 7/7 (8 comprobaciones desde la historia 5, que añade `POST /graphql` sin token → `401`). El gateway expone `GET /me`, `GET/POST /tasks` y `PATCH/DELETE /tasks/{taskId}`, con búsqueda `q`, límites de uso (`429`), CORS, gzip y timeout 5 s (`504`). La historia 5 (BMad) añade `POST /graphql` (GraphQL Yoga, esquema `oas/schema.graphql`), implementado y probado en local; falta redesplegarlo en Cloud Run con confirmación del usuario. Quedan para la Fase 4 la operación con token real, la escritura 31 → `429` en Cloud Run y el p95 (`sources/infra/loadtest.mjs`). Front-end React implementado por SDD (`ia/sdd/`) en `sources/frontend/`; **actualizar la sección "Comandos" cuando se creen paquetes nuevos**.
 
 ## Estructura de entregables (exigida; no mover)
 
 - `sources/`: código (`gateway/`, `services/tasks/`, `frontend/`, `infra/`).
-- `oas/openapi.yaml`: contrato.
+- `oas/openapi.yaml`: contrato. `oas/schema.graphql`: esquema GraphQL.
 - `scripts-db/`: reglas e índices de Firestore, sus tests y los scripts de estructura, semilla y limpieza.
 - `ia/`: evidencia de las metodologías con IA (`vibecoding/`, `bmad/` = salida de BMad configurada en `_bmad/config.toml`, `sdd/`, `PLAN.md`).
 - `video/`: video de demostración.
@@ -25,7 +25,7 @@ Los planes e historias de `ia/bmad/` anteriores a la reorganización citan las r
 React SPA (Firebase Hosting)
   └─ Google Sign-In (Firebase Auth) → ID token Bearer
 API Gateway Node.js (Cloud Run, público)      sources/gateway/
-  └─ verifica token con firebase-admin, expone REST (oas/openapi.yaml) y luego GraphQL
+  └─ verifica token con firebase-admin, expone REST (oas/openapi.yaml) y GraphQL en POST /graphql (oas/schema.graphql)
   └─ llama al servicio Go con ID token de su service account
 Tasks Service Go (Cloud Run, privado/IAM)     sources/services/tasks/
   └─ lógica de negocio + acceso a Firestore
@@ -60,7 +60,7 @@ No implementar back-end fuera del flujo BMad ni front-end sin spec/plan/tasks pr
 ## Patrones de diseño
 
 Requisito: ≥2 patrones en front y ≥2 en back, señalados en el código con un comentario `// PATTERN: <Nombre> — <por qué>` justo donde se aplican, y listados en el README.
-Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, Service/Repository; gateway → Facade/Proxy, Chain of Responsibility (middlewares), Adapter; Go → Repository, Dependency Injection/Factory.
+Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, Service/Repository; gateway → Facade/Proxy, Chain of Responsibility (middlewares), Adapter (también en la capa GraphQL: resolvers = Facade/Proxy, `graphql/errors.js` = Adapter); Go → Repository, Dependency Injection/Factory.
 
 ## Stack y entorno
 
@@ -82,9 +82,10 @@ Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, S
   - Vet + tests unitarios: `cd sources/services/tasks && go vet ./... && go test ./...` (la integración con Firestore se omite sin `FIRESTORE_EMULATOR_HOST`).
   - Con integración: `firebase emulators:exec --only firestore --project demo-task-manager "cd sources/services/tasks && go test ./..."`.
   - Compilar / ejecutar: `cd sources/services/tasks && go build -o bin/server ./cmd/server`; variables `PORT` (8081), `GOOGLE_CLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`.
-- Gateway (`sources/gateway`, Node ESM): `cd sources/gateway && npm install`, tests `npx vitest run`, arranque `npm start`; variables `PORT` (8080), `TASKS_SERVICE_URL` (http://localhost:8081; con `https://` envía el token IAM en `X-Serverless-Authorization`), `CORS_ORIGIN` (lista separada por comas; por defecto `http://localhost:5173`), `GOOGLE_CLOUD_PROJECT`, `FIREBASE_AUTH_EMULATOR_HOST`. Carga `oas/openapi.yaml` con ruta relativa al repo. Límites (AD-10) en `sources/gateway/src/middlewares/rateLimit.js`; `createApp` acepta `limits` y `corsOrigins` para los tests.
+- Gateway (`sources/gateway`, Node ESM): `cd sources/gateway && npm install`, tests `npx vitest run`, arranque `npm start`; variables `PORT` (8080), `TASKS_SERVICE_URL` (http://localhost:8081; con `https://` envía el token IAM en `X-Serverless-Authorization`), `CORS_ORIGIN` (lista separada por comas; por defecto `http://localhost:5173`), `GOOGLE_CLOUD_PROJECT`, `FIREBASE_AUTH_EMULATOR_HOST`. Carga `oas/openapi.yaml` con ruta relativa al repo. Límites (AD-10) en `sources/gateway/src/middlewares/rateLimit.js`; `createApp` acepta `limits`, `corsOrigins` y `graphiql` para los tests.
+- GraphQL del gateway (`sources/gateway/src/graphql/`, GraphQL Yoga 6.2.0 + graphql 17.1.0): `POST /graphql` con el esquema `oas/schema.graphql` (cambios del esquema empiezan ahí; el test de introspección compara lo servido con el SDL). Mismo `Authorization` que REST (sin token → `401` Problem Details); límites por operación (`tasks` = lectura, mutation = escritura, solo `me` = no cuenta) con los contadores de REST; como máximo 1 campo de mutation y 1 `tasks` por operación (más → `400` Problem Details sin gastar límite); ruta exacta `/graphql` (`/GRAPHQL`, `/graphql/` → `404`); solo acepta `Content-Type: application/json` (otro → `415`); errores en `errors[].extensions.status`/`extensions.errors`. GraphiQL en `GET /graphql` desde el navegador solo fuera de Cloud Run (`graphiql: !process.env.K_SERVICE`).
 - Imágenes Docker: `docker build -f sources/gateway/Dockerfile .` (contexto = raíz, `.dockerignore` en la raíz) y `docker build -f sources/services/tasks/Dockerfile sources/services/tasks`.
-- Despliegue (`sources/infra/`, ver `sources/infra/README.md`; destino fijo `gipsatest-cb903`/`us-central1`): `sources/infra/deploy.sh [--dry-run] [--skip-firestore]` (variables `MIN_INSTANCES`=1, `MAX_INSTANCES`=3, `CORS_ORIGIN`), bajar a 0 con `MIN_INSTANCES=0 sources/infra/deploy.sh --scale-only`; verificación sin token `sources/infra/verify.sh` (contra local: `GATEWAY_URL=http://localhost:8080 sources/infra/verify.sh --skip-iam`); carga `TOKEN=<id token> [GATEWAY_URL=…] [N=100] node sources/infra/loadtest.mjs`. Requieren `gcloud`, Docker y `firebase login`; nunca desplegar sin confirmación explícita del usuario.
+- Despliegue (`sources/infra/`, ver `sources/infra/README.md`; destino fijo `gipsatest-cb903`/`us-central1`): `sources/infra/deploy.sh [--dry-run] [--skip-firestore]` (variables `MIN_INSTANCES`=1, `MAX_INSTANCES`=3, `CORS_ORIGIN`), bajar a 0 con `MIN_INSTANCES=0 sources/infra/deploy.sh --scale-only`; verificación sin token `sources/infra/verify.sh` (incluye `POST /graphql` → `401`; contra local: `GATEWAY_URL=http://localhost:8080 sources/infra/verify.sh --skip-iam`); carga `TOKEN=<id token> [GATEWAY_URL=…] [N=100] node sources/infra/loadtest.mjs`. Requieren `gcloud`, Docker y `firebase login`; nunca desplegar sin confirmación explícita del usuario.
 - Reglas de Firestore (`scripts-db/firestore.rules`): `cd scripts-db && npm install && npm test` (levanta el emulador con `emulators:exec`; con el emulador ya corriendo: `npm run test:running-emulator`).
 - Scripts de datos (`scripts-db/`). Sin `--project` trabajan sobre el emulador de Firestore ya corriendo (`FIRESTORE_EMULATOR_HOST` o `127.0.0.1:8085`, proyecto `demo-task-manager`); con `--project <id>` van al proyecto real sin emulador. **Tocar el proyecto real exige `--project <id>` explícito**. Requisitos: `structure.sh` usa Node y curl (emulador) o Firebase CLI (`--project`); `seed.sh` y `cleanup.sh` usan Go:
   - Estructura: `scripts-db/structure.sh` carga `scripts-db/firestore.rules` en el emulador (el emulador no usa índices); `scripts-db/structure.sh --project <id>` despliega reglas e índices (`scripts-db/firestore.indexes.json`, referenciado en `firebase.json`).

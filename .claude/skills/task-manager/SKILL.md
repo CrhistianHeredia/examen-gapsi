@@ -16,6 +16,7 @@ React SPA (Firebase Hosting)  sources/frontend/   → https://gipsatest-cb903.we
   └─ ID token de Firebase Auth (Google) como Bearer
 API Gateway Node (Cloud Run, público)  sources/gateway/   → https://task-gateway-6623mlq3fa-uc.a.run.app
   └─ verifica token, valida contra oas/openapi.yaml, 429, CORS, gzip, timeout 5 s (504)
+  └─ POST /graphql (GraphQL Yoga, esquema oas/schema.graphql; GraphiQL solo en local)
 Tasks Service Go (Cloud Run, privado IAM)  sources/services/tasks/
   └─ vuelve a verificar el token; lógica + Firestore
 Firestore: users/{uid}/tasks/{taskId}   scripts-db/
@@ -26,8 +27,9 @@ Firestore: users/{uid}/tasks/{taskId}   scripts-db/
 | Ruta | Contenido |
 |---|---|
 | `oas/openapi.yaml` | Contrato, **fuente de verdad**. Todo cambio de API empieza aquí |
+| `oas/schema.graphql` | Esquema GraphQL de `POST /graphql` (mismas operaciones que REST) |
 | `sources/frontend/` | React 19 + Vite + Tailwind + FontAwesome + TanStack Query |
-| `sources/gateway/` | Express 5 + firebase-admin (ESM) |
+| `sources/gateway/` | Express 5 + firebase-admin + GraphQL Yoga (ESM); GraphQL en `src/graphql/` |
 | `sources/services/tasks/` | Go: `cmd/server`, `cmd/dbtool`, `internal/{task,store,http,auth,logging}` |
 | `sources/infra/` | `deploy.sh`, `verify.sh`, `loadtest.mjs`, `config.sh` |
 | `scripts-db/` | Reglas, índices, sus tests, `structure.sh`, `seed.sh`, `cleanup.sh` |
@@ -70,7 +72,7 @@ Comandos sueltos (si no usas los scripts):
 
 ## Despliegue (solo con confirmación explícita)
 
-- Back-end: `sources/infra/deploy.sh --dry-run`, luego `sources/infra/deploy.sh`; verificar con `sources/infra/verify.sh` (debe dar 7/7). Bajar a 0 instancias: `MIN_INSTANCES=0 sources/infra/deploy.sh --scale-only`.
+- Back-end: `sources/infra/deploy.sh --dry-run`, luego `sources/infra/deploy.sh`; verificar con `sources/infra/verify.sh` (debe dar 8/8). Bajar a 0 instancias: `MIN_INSTANCES=0 sources/infra/deploy.sh --scale-only`.
 - Firestore real: `scripts-db/structure.sh --project gipsatest-cb903`; semilla real exige `--project` explícito.
 - Front: `sources/frontend/.env.production.local` (ver `.env.example`, con `VITE_AUTH_EMULATOR_HOST=` vacío), `cd sources/frontend && npm run build`, luego `firebase deploy --only hosting --project gipsatest-cb903` desde la raíz.
 
@@ -78,4 +80,4 @@ Requieren `gcloud` con sesión, Docker y `firebase login`; si falta sesión, pid
 
 ## Pendientes conocidos
 
-GraphQL (deseable, peso 2), video en `video/`, y el correo final con el zip de entregables.
+GraphQL desplegado en Cloud Run (implementado en local; falta redesplegar el gateway con confirmación y probarlo con token real), video en `video/`, y el correo final con el zip de entregables.

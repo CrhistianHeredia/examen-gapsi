@@ -19,6 +19,8 @@
     "express-rate-limit": "8.7.6",
     "firebase-admin": "14.7.0",
     "google-auth-library": "11.4.1",
+    "graphql": "17.1.0",
+    "graphql-yoga": "6.2.0",
     "pino": "10.4.0"
   },
   "devDependencies": {

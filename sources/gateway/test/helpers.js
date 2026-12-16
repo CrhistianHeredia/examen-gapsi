@@ -37,11 +37,18 @@ export function memoryLogger() {
   return { logger: createLogger(stream), lines };
 }
 
-/** @param {{ corsOrigins?: string[], limits?: object, tasksClient?: object }} [opts] */
+/** @param {{ corsOrigins?: string[], limits?: object, tasksClient?: object, graphiql?: boolean }} [opts] */
 export function setup(opts = {}) {
   const verifier = fakeVerifier();
   const tasksClient = opts.tasksClient ?? fakeTasksClient();
   const { logger, lines } = memoryLogger();
-  const app = createApp({ verifier, tasksClient, logger, corsOrigins: opts.corsOrigins, limits: opts.limits });
+  const app = createApp({
+    verifier,
+    tasksClient,
+    logger,
+    corsOrigins: opts.corsOrigins,
+    limits: opts.limits,
+    graphiql: opts.graphiql,
+  });
   return { app, verifier, tasksClient, lines };
 }

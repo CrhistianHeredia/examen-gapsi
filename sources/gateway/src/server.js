@@ -41,11 +41,16 @@ const app = createApp({
   }),
   logger,
   corsOrigins,
+  // GraphiQL solo en local: Cloud Run define K_SERVICE (REQ-51).
+  graphiql: !process.env.K_SERVICE,
 });
 
 const port = Number(process.env.PORT ?? 8080);
 const server = app.listen(port, () =>
-  logger.info({ port, tasksServiceUrl, corsOrigins, iam: tasksServiceUrl.startsWith('https://') }, 'gateway escuchando'),
+  logger.info(
+    { port, tasksServiceUrl, corsOrigins, iam: tasksServiceUrl.startsWith('https://'), graphiql: !process.env.K_SERVICE },
+    'gateway escuchando',
+  ),
 );
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

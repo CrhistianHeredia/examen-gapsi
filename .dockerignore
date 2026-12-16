@@ -4,3 +4,4 @@
 !sources/gateway/package-lock.json
 !sources/gateway/src/
 !oas/openapi.yaml
+!oas/schema.graphql
