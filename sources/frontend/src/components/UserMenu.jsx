@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChevronDown, faRightFromBracket } from '@fortawesome/free-solid-svg-icons'
+import { faChevronDown, faRightFromBracket, faUser } from '@fortawesome/free-solid-svg-icons'
 
 // Primera letra de las dos primeras palabras del nombre (o del correo si no hay nombre)
 export function initials(person) {
@@ -8,7 +8,7 @@ export function initials(person) {
   return source
     .split(/\s+/)
     .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? '')
+    .map((w) => [...w][0]?.toUpperCase() ?? '')
     .join('')
 }
 
@@ -17,6 +17,7 @@ export function initials(person) {
 export default function UserMenu({ person, onSignOut }) {
   const [open, setOpen] = useState(false)
   const id = useId()
+  const identityId = `${id}-identity`
   const rootRef = useRef(null)
   const buttonRef = useRef(null)
   const itemRef = useRef(null)
@@ -43,13 +44,16 @@ export default function UserMenu({ person, onSignOut }) {
       buttonRef.current?.focus()
       setOpen(false)
     } else if (e.key === 'Tab' && open) {
-      // El foco pasa al botón antes de desmontar el menú para que Tab siga desde ahí
       buttonRef.current?.focus()
+      // Shift+Tab: el foco se queda en el botón; Tab: sigue desde el botón hacia delante
+      if (e.shiftKey) e.preventDefault()
       setOpen(false)
     }
   }
 
-  const label = person.name || person.email
+  const who = person.name || person.email
+  const label = who ? `${who}, menú de usuario` : 'Menú de usuario'
+  const letters = initials(person)
 
   return (
     <div ref={rootRef} className="relative" onKeyDown={onKeyDown}>
@@ -70,7 +74,7 @@ export default function UserMenu({ person, onSignOut }) {
             aria-hidden="true"
             className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
           >
-            {initials(person)}
+            {letters || <FontAwesomeIcon icon={faUser} />}
           </span>
         )}
         <span className="hidden max-w-40 truncate sm:inline" aria-hidden="true">
@@ -85,20 +89,21 @@ export default function UserMenu({ person, onSignOut }) {
           aria-label="Menú de usuario"
           className="absolute right-0 z-20 mt-2 w-64 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
         >
-          <div role="none" className="px-3 py-2 text-sm leading-tight">
-            <p className="truncate font-medium text-slate-900">{person.name}</p>
-            <p className="truncate text-slate-600">{person.email}</p>
+          <div id={identityId} role="none" className="px-3 py-2 text-sm leading-tight">
+            <p className="break-words font-medium text-slate-900">{person.name}</p>
+            <p className="break-all text-slate-600">{person.email}</p>
           </div>
           <hr role="separator" className="my-1 border-slate-200" />
           <button
             ref={itemRef}
             type="button"
             role="menuitem"
+            aria-describedby={identityId}
             onClick={() => {
               setOpen(false)
               onSignOut()
             }}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none"
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-slate-500"
           >
             <FontAwesomeIcon icon={faRightFromBracket} aria-hidden="true" />
             Cerrar sesión

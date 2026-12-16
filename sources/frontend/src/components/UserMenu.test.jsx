@@ -93,4 +93,39 @@ describe('UserMenu', () => {
     expect(onSignOut).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
+
+  it('Shift+Tab desde el item cierra y deja el foco en el botón', async () => {
+    const { trigger } = setup()
+    await userEvent.click(trigger)
+    await userEvent.tab({ shift: true })
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('Tab hacia delante cierra y el foco sale del botón', async () => {
+    const { trigger } = setup()
+    await userEvent.click(trigger)
+    await userEvent.tab()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(trigger).not.toHaveFocus()
+  })
+
+  it('el botón se llama «nombre, menú de usuario» y el item se describe con la identidad', async () => {
+    const { trigger } = setup()
+    expect(trigger).toHaveAccessibleName('Ana Pérez, menú de usuario')
+    await userEvent.click(trigger)
+    expect(screen.getByRole('menuitem')).toHaveAccessibleDescription('Ana Pérez ana.perez@gmail.com')
+  })
+
+  it('sin nombre ni correo: nombre «Menú de usuario» e icono en lugar de iniciales', () => {
+    render(<UserMenu person={{}} onSignOut={vi.fn()} />)
+    const b = screen.getByRole('button')
+    expect(b).toHaveAccessibleName('Menú de usuario')
+    expect(b.querySelector('svg[data-icon="user"]')).toBeInTheDocument()
+  })
+
+  it('iniciales sin partir pares sustitutos', () => {
+    render(<UserMenu person={{ name: '𝒜na', email: 'a@x.test' }} onSignOut={vi.fn()} />)
+    expect(screen.getByRole('button')).toHaveTextContent('𝒜')
+  })
 })
