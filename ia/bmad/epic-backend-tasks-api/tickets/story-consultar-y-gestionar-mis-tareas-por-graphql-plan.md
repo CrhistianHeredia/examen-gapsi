@@ -104,6 +104,8 @@ context: [ia/bmad/arch-spine-task-manager/arch-spine-task-manager.md, oas/openap
   - `extensions.status` en todo error: `maskError` lo añade a los de sintaxis/parseo (400 o `extensions.http.status`); los de validación GraphQL no pasan por `maskError` en Yoga, así que un plugin `onValidate` (`validationStatusPlugin`) se lo añade. Se conserva `code`.
   - Comprobado también con Node sin Vitest (build de producción de graphql 17): 404 → `extensions.status` 404, 500 sin detalle, sintaxis/validación con status 400, dos mutations → 400 sin llamadas, `/GRAPHQL` → 404.
   - Tests: 134 (62 REST sin cambios + 72 GraphQL).
+- Despliegue (2026-12-16, confirmado por el usuario): push de `deb738e` a `origin/master` y `sources/infra/deploy.sh --skip-firestore` (reglas e índices sin cambios). Gateway en la revisión `task-gateway-00003-75t`, imagen `deb738e221bd`. `sources/infra/verify.sh` → 8/8, incluido `POST /graphql` sin token → `401` Problem Details; `GET /graphql` con `Accept: text/html` en Cloud Run → `401` Problem Details, sin GraphiQL (REQ-51). Después, `MIN_INSTANCES=0 sources/infra/deploy.sh --scale-only` → min 0 / max 3.
+- Pendiente: la prueba con token real (`me`, `tasks` y las 3 mutations en Cloud Run, Verify de la historia y criterio 3). El usuario la deja para otro momento; se hará en el navegador con Playwright, tras iniciar sesión en la app.
 
 ## Plan Change Log
 
