@@ -91,7 +91,7 @@ export default function UserMenu({ person, onSignOut }) {
         role="menu"
         aria-label="Menú de usuario"
         aria-hidden={!open}
-        className={`absolute right-0 z-20 mt-2 w-64 origin-top-right rounded-lg border border-slate-200 bg-white py-1 shadow-lg transition duration-150 motion-reduce:transition-none ${
+        className={`absolute right-0 z-20 mt-2 w-64 origin-top-right rounded-lg border border-slate-200 bg-white py-1 shadow-lg transition-[opacity,scale,visibility] duration-150 motion-reduce:transition-none ${
           open ? 'visible scale-100 opacity-100 ease-out' : 'pointer-events-none invisible scale-95 opacity-0 ease-in'
         }`}
       >

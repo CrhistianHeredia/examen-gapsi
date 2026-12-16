@@ -6,6 +6,8 @@ import { formatTaskDate } from '../lib/formatDate.js'
 export default function TaskItem({ task, onToggle, onDelete, toggling = false, isNew = false, onAnimationEnd }) {
   // El pulso solo tras una acción del usuario (no al montar tareas ya completadas)
   const [popping, setPopping] = useState(false)
+  // La variante de entrada se fija al montar: cambiarla después reiniciaría la animación (parpadeo)
+  const [entry] = useState(isNew ? 'motion-safe:animate-task-in' : 'motion-safe:animate-fade-in')
   const { title, description, completed, createdAt } = task
   return (
     <li
@@ -13,9 +15,7 @@ export default function TaskItem({ task, onToggle, onDelete, toggling = false, i
         // Las animaciones de la casilla también burbujean hasta aquí
         if (e.target === e.currentTarget) onAnimationEnd?.(task.id)
       }}
-      className={`flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3 ${
-        isNew ? 'motion-safe:animate-task-in' : 'motion-safe:animate-fade-in'
-      }`}
+      className={`flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3 ${entry}`}
     >
       <input
         type="checkbox"

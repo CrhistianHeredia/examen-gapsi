@@ -31,7 +31,20 @@ export default function TasksPage() {
     refetch,
   } = useTasks('')
 
-  const create = useCreateTask()
+  // D26: la tarea recién creada entra deslizándose. El id se fija antes de que la tarea entre en la
+  // caché y se limpia a los 400 ms (o al cambiar el filtro) para que no quede un id obsoleto
+  const [newTaskId, setNewTaskId] = useState(null)
+  useEffect(() => {
+    if (!newTaskId) return undefined
+    const timer = setTimeout(() => setNewTaskId(null), 400)
+    return () => clearTimeout(timer)
+  }, [newTaskId])
+  const changeText = (value) => {
+    setNewTaskId(null)
+    setText(value)
+  }
+
+  const create = useCreateTask({ onCreated: (task) => setNewTaskId(task.id) })
   // 400: errores por campo (el primero de cada uno); otros errores: aviso general
   const isValidation = create.error?.status === 400
   const fieldErrors = {}
@@ -45,8 +58,6 @@ export default function TasksPage() {
       ? errorMessage(create.error)
       : undefined
   const [creating, setCreating] = useState(false)
-  // D26: la tarea recién creada entra deslizándose; el id se limpia al terminar la animación
-  const [newTaskId, setNewTaskId] = useState(null)
   // Al abrir y al cerrar se limpia la mutación para no arrastrar errores anteriores
   const openCreate = () => {
     create.reset()
@@ -58,8 +69,7 @@ export default function TasksPage() {
   }
   // Resuelve → cerrar; rechaza → sigue abierto con el error (TaskForm lo captura)
   const submitCreate = async (values) => {
-    const task = await create.mutateAsync(values)
-    setNewTaskId(task?.id ?? null)
+    await create.mutateAsync(values)
     closeCreate()
     setAddFocusTick((n) => n + 1)
   }
@@ -206,7 +216,7 @@ export default function TasksPage() {
     <main className="mx-auto max-w-3xl px-4 py-6">
       <h1 ref={headingRef} tabIndex={-1} className="mb-4 text-xl font-semibold text-slate-900 focus:outline-none">Tus tareas</h1>
       <div className="mb-4 flex items-start gap-2">
-        <SearchBar value={text} onChange={setText} />
+        <SearchBar value={text} onChange={changeText} />
         <button
           ref={addRef}
           type="button"

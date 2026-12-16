@@ -4,7 +4,8 @@ import { taskKeys } from './queryKeys.js'
 import { prependTask, replaceTask, removeTask, patchTask } from './cacheUpdates.js'
 
 // PATTERN: Custom Hooks — la UI crea tareas sin conocer la caché ni el repositorio
-export function useCreateTask() {
+// onCreated se llama justo antes de meter la tarea en la caché, para que la tarjeta monte ya marcada como nueva
+export function useCreateTask({ onCreated } = {}) {
   const { tasksRepository } = useServices()
   const queryClient = useQueryClient()
   return useMutation({
@@ -16,6 +17,7 @@ export function useCreateTask() {
       if (queryClient.getQueryData(taskKeys.list('')) !== undefined) {
         await queryClient.cancelQueries({ queryKey: taskKeys.list('') })
       }
+      onCreated?.(task)
       // D3/D25: la nueva tarea va arriba de la lista completa (única caché); el filtro se recalcula solo
       queryClient.setQueryData(taskKeys.list(''), (data) => prependTask(data, task))
     },

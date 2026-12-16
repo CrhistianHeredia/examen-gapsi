@@ -144,9 +144,10 @@ describe('UserMenu', () => {
     expect(arrow).toHaveClass('rotate-180')
   })
 
-  it('las transiciones del menú son motion-safe', () => {
+  it('el panel anima también visibility para que el cierre se vea; las transiciones son motion-safe', () => {
     const { trigger } = setup()
     const panel = document.querySelector('[role="menu"]')
+    expect(panel.className).toMatch(/transition-\[opacity,scale,visibility\]/)
     expect(panel.className).toMatch(/motion-reduce:transition-none/)
     expect(trigger.querySelector('svg').className.baseVal).toMatch(/motion-reduce:transition-none/)
   })
