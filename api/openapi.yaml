@@ -1,11 +1,15 @@
 openapi: 3.1.0
 info:
   title: Task Manager API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     API pública del Task Manager, expuesta por el API Gateway (Node.js).
     El gateway verifica el ID token de Firebase (Google SSO) y orquesta las
     llamadas al servicio de tareas (Go). Cada usuario solo accede a sus tareas.
+
+    Límites: el gateway limita las peticiones por IP y, en `/tasks`, por
+    usuario. Al superarlos responde `429` con los headers `RateLimit` y
+    `Retry-After`. Si el servicio de tareas no responde en 5 s, responde `504`.
 servers:
   - url: http://localhost:8080
     description: Gateway local
@@ -32,6 +36,8 @@ paths:
                 $ref: '#/components/schemas/User'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
   /tasks:
@@ -58,8 +64,12 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
     post:
       tags: [tasks]
       operationId: createTask
@@ -87,8 +97,12 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
   /tasks/{taskId}:
     parameters:
       - $ref: '#/components/parameters/TaskId'
@@ -115,8 +129,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
     delete:
       tags: [tasks]
       operationId: deleteTask
@@ -124,12 +142,18 @@ paths:
       responses:
         '204':
           description: Tarea eliminada
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
 components:
   securitySchemes:
     bearerAuth:
@@ -171,12 +195,13 @@ components:
       description: |
         Filtro de texto: una palabra que debe aparecer completa en el título o
         la descripción. No distingue mayúsculas ni acentos. No es búsqueda por
-        subcadena.
+        subcadena. Solo letras y dígitos (Unicode, con sus acentos); sin
+        espacios ni símbolos.
       schema:
         type: string
         minLength: 1
         maxLength: 50
-        pattern: '^\S+$'
+        pattern: '^[\p{L}\p{M}\p{N}]+$'
   responses:
     BadRequest:
       description: Petición inválida (validación)
@@ -196,12 +221,56 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Se superó el límite de peticiones (por IP o por usuario)
+      headers:
+        RateLimit:
+          $ref: '#/components/headers/RateLimit'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            limite:
+              value:
+                type: about:blank
+                title: Too Many Requests
+                status: 429
+                detail: Se superó el límite de peticiones; reintenta más tarde
     InternalError:
       description: Error inesperado
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    GatewayTimeout:
+      description: El servicio de tareas no respondió en 5 s
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            timeout:
+              value:
+                type: about:blank
+                title: Gateway Timeout
+                status: 504
+                detail: El servicio de tareas no respondió a tiempo
+  headers:
+    RateLimit:
+      description: |
+        Cuota restante de la política aplicada (draft IETF `RateLimit` header
+        fields), por ejemplo `"por-usuario";r=0;t=42`: `r` peticiones
+        restantes y `t` segundos hasta que se renueva.
+      schema:
+        type: string
+    RetryAfter:
+      description: Segundos que hay que esperar antes de reintentar (RFC 9110).
+      schema:
+        type: integer
+        minimum: 0
   schemas:
     User:
       type: object

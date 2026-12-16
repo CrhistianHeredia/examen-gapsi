@@ -49,6 +49,21 @@
 
 ---
 
+## Iteración 4: límites, timeout y búsqueda estricta (v0.4.0)
+
+**Prompt**
+> Agrega al contrato las respuestas que exige la protección del gateway: `429 Too Many Requests` en todas las operaciones de `/tasks` (por IP y por usuario), con los headers `RateLimit` y `Retry-After`, y `504 Gateway Timeout` cuando el servicio interno no responde en 5 s, ambas en Problem Details. Ajusta el `pattern` de `q` para que acepte solo letras y dígitos (Unicode), sin espacios ni símbolos. Declara `400` en `DELETE /tasks/{taskId}` para un `taskId` inválido. Sube la versión a 0.4.0 y deja el linter sin avisos.
+
+**Resultado**
+- Respuestas reutilizables `TooManyRequests` (headers `RateLimit` y `Retry-After` en `components/headers`) y `GatewayTimeout`, ambas `application/problem+json` con ejemplo.
+- `429` y `504` en `GET/POST /tasks`, `PATCH` y `DELETE /tasks/{taskId}`. `GET /me` declara `429` (el límite por IP cubre todas las rutas) pero no `504`, porque no llama al servicio de tareas.
+- `q`: `pattern` `^[\p{L}\p{M}\p{N}]+$`. Incluye `\p{M}` para aceptar acentos escritos como marca combinada (`reunio\u0301n`), que el servicio Go normaliza igual. Comprobado en el gateway: `reunion`, `REUNIÓN`, `año2026` → 200; `pan-dulce`, `hola!`, `dos+palabras`, `a_b` → 400.
+- `DELETE /tasks/{taskId}` declara `400`.
+- La descripción de `info` explica los límites y el timeout. Versión `0.4.0`.
+- Linter: **válido, sin avisos**.
+
+---
+
 ## Pendiente para próximas iteraciones
 - **Fase 2 (Architect, BMad):** definir el contrato *interno* gateway → servicio Go; por ejemplo, cómo se propaga el `uid` verificado. Este documento cubre solo la API pública.
 - **Fase 5:** agregar a `servers` la URL real del gateway en Cloud Run.
