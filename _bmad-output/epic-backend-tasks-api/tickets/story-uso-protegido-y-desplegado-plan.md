@@ -88,6 +88,11 @@ context: [_bmad-output/arch-spine-task-manager/arch-spine-task-manager.md, api/o
 
 ## Implementation Notes
 
+- Despliegue (2026-12-16, confirmado por el usuario): `infra/deploy.sh` publicó reglas e índice de Firestore e imágenes `d86769ff5561`; `task-service` (privado, `sa-tasks`) y `task-gateway` (público, `sa-gateway`) en `us-central1`, min 1 / max 3, CPU boost; `run.invoker` de `sa-gateway` solo sobre `task-service`. Gateway: `https://task-gateway-6623mlq3fa-uc.a.run.app`.
+- Incidencia: `docker push` → `unauthorized` porque `docker-credential-gcloud` no estaba en el PATH; `deploy.sh` ahora hace `docker login` con access token en un `DOCKER_CONFIG` temporal (commit aparte).
+- `infra/verify.sh`: OK 401 Problem Details sin token, CORS (ajeno sin header, Hosting permitido, preflight 204), gzip, `task-service` sin IAM → 403. FALLA solo la impersonación de `sa-gateway` (la cuenta del operador no tiene `roles/iam.serviceAccountTokenCreator`); el paso con `sa-gateway` queda sin comprobar.
+- Tras verificar: `MIN_INSTANCES=0 infra/deploy.sh --scale-only` → ambos servicios min 0 / max 3.
+
 - Límites con `express-rate-limit` `standardHeaders: 'draft-8'` y `identifier` por política (`por-ip`, `por-usuario-lecturas`, `por-usuario-escrituras`): `RateLimit: "<política>"; r=…; t=…`, `RateLimit-Policy` y, al bloquear, `Retry-After`. El handler pasa `ProblemError(429)` al manejador central, que conserva esos headers.
 - Timeout con `AbortController` + `setTimeout` (en vez de `AbortSignal.timeout`) para poder probarlo con reloj simulado; cubre headers y cuerpo. Solo el vencimiento propio produce `504`; otros errores de red siguen siendo `500`.
 - 5xx del servicio Go → `UpstreamServerError` (log `upstream_status`) → `500` genérico.
