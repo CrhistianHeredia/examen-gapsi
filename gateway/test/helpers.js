@@ -17,7 +17,7 @@ export function fakeVerifier() {
 
 /** TasksClient simulado. */
 export function fakeTasksClient() {
-  return { listTasks: vi.fn(), createTask: vi.fn() };
+  return { listTasks: vi.fn(), createTask: vi.fn(), updateTask: vi.fn(), deleteTask: vi.fn() };
 }
 
 /** Logger pino que guarda cada línea JSON en un array. */

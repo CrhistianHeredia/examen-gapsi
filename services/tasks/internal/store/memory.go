@@ -75,3 +75,30 @@ func (m *Memory) List(_ context.Context, uid string, limit int, after *task.Curs
 	}
 	return out, false, nil
 }
+
+// Update fija completed en la tarea id de uid.
+func (m *Memory) Update(_ context.Context, uid, id string, completed bool) (task.Task, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i, t := range m.tasks[uid] {
+		if t.ID == id {
+			m.tasks[uid][i].Completed = completed
+			return m.tasks[uid][i], nil
+		}
+	}
+	return task.Task{}, task.ErrNotFound
+}
+
+// Delete borra la tarea id de uid.
+func (m *Memory) Delete(_ context.Context, uid, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	list := m.tasks[uid]
+	for i, t := range list {
+		if t.ID == id {
+			m.tasks[uid] = append(list[:i:i], list[i+1:]...)
+			return nil
+		}
+	}
+	return task.ErrNotFound
+}

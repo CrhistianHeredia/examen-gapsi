@@ -6,6 +6,8 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/api/iterator"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/CrhistianHeredia/examen-gapsi/services/tasks/internal/task"
 )
@@ -72,20 +74,70 @@ func (f *Firestore) List(ctx context.Context, uid string, limit int, after *task
 		if err != nil {
 			return nil, false, err
 		}
-		var d taskDoc
-		if err := snap.DataTo(&d); err != nil {
+		t, err := toTask(snap)
+		if err != nil {
 			return nil, false, err
 		}
-		out = append(out, task.Task{
-			ID:          snap.Ref.ID,
-			Title:       d.Title,
-			Description: d.Description,
-			Completed:   d.Completed,
-			CreatedAt:   d.CreatedAt.UTC(),
-		})
+		out = append(out, t)
 	}
 	if len(out) > limit {
 		return out[:limit], true, nil
 	}
 	return out, false, nil
+}
+
+func toTask(snap *firestore.DocumentSnapshot) (task.Task, error) {
+	var d taskDoc
+	if err := snap.DataTo(&d); err != nil {
+		return task.Task{}, err
+	}
+	return task.Task{
+		ID:          snap.Ref.ID,
+		Title:       d.Title,
+		Description: d.Description,
+		Completed:   d.Completed,
+		CreatedAt:   d.CreatedAt.UTC(),
+	}, nil
+}
+
+// notFound traduce el NotFound de Firestore al error del dominio.
+func notFound(err error) error {
+	if status.Code(err) == codes.NotFound {
+		return task.ErrNotFound
+	}
+	return err
+}
+
+// Update lee y actualiza completed en una transacción: un solo viaje coherente
+// que devuelve la tarea completa sin volver a leerla.
+func (f *Firestore) Update(ctx context.Context, uid, id string, completed bool) (task.Task, error) {
+	ref := f.tasks(uid).Doc(id)
+	var out task.Task
+	err := f.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		snap, err := tx.Get(ref)
+		if err != nil {
+			return err
+		}
+		t, err := toTask(snap)
+		if err != nil {
+			return err
+		}
+		if err := tx.Update(ref, []firestore.Update{{Path: "completed", Value: completed}}); err != nil {
+			return err
+		}
+		t.Completed = completed
+		out = t
+		return nil
+	})
+	if err != nil {
+		return task.Task{}, notFound(err)
+	}
+	return out, nil
+}
+
+// Delete exige que el documento exista (firestore.Exists): sin la precondición,
+// borrar uno inexistente no falla y no se podría responder 404.
+func (f *Firestore) Delete(ctx context.Context, uid, id string) error {
+	_, err := f.tasks(uid).Doc(id).Delete(ctx, firestore.Exists)
+	return notFound(err)
 }

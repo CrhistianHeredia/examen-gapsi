@@ -33,6 +33,8 @@ func New(svc *task.Service, verifier auth.Verifier, logger *slog.Logger) http.Ha
 	mux := http.NewServeMux()
 	mux.Handle("GET /tasks", protected(http.HandlerFunc(h.list)))
 	mux.Handle("POST /tasks", protected(http.HandlerFunc(h.create)))
+	mux.Handle("PATCH /tasks/{id}", protected(http.HandlerFunc(h.update)))
+	mux.Handle("DELETE /tasks/{id}", protected(http.HandlerFunc(h.delete)))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -84,11 +86,53 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, t)
 }
 
+// updateBody es TaskUpdate: completed obligatorio (puntero para distinguir la
+// ausencia de false) y sin campos extra.
+type updateBody struct {
+	Completed *bool `json:"completed"`
+}
+
+func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
+	uid, _ := auth.UID(r.Context())
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	dec.DisallowUnknownFields()
+	var body updateBody
+	if err := dec.Decode(&body); err != nil || dec.Decode(&struct{}{}) != io.EOF {
+		writeProblem(w, r, http.StatusBadRequest, "El cuerpo no es un JSON válido para actualizar una tarea", nil)
+		return
+	}
+	if body.Completed == nil {
+		writeProblem(w, r, http.StatusBadRequest, "La petición contiene campos inválidos",
+			[]task.FieldError{{Field: "completed", Message: "es obligatorio"}})
+		return
+	}
+	t, err := h.svc.Update(r.Context(), uid, r.PathValue("id"), *body.Completed)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, t)
+}
+
+func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
+	uid, _ := auth.UID(r.Context())
+	if err := h.svc.Delete(r.Context(), uid, r.PathValue("id")); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // fail traduce errores del dominio a Problem Details.
 func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var ve *task.ValidationError
 	if errors.As(err, &ve) {
 		writeProblem(w, r, http.StatusBadRequest, ve.Detail, ve.Errors)
+		return
+	}
+	if errors.Is(err, task.ErrNotFound) {
+		// INV-1: misma respuesta para una tarea ajena y una inexistente.
+		writeProblem(w, r, http.StatusNotFound, "La tarea no existe", nil)
 		return
 	}
 	h.logger.ErrorContext(r.Context(), "error interno", "route", r.Pattern, "error", err.Error())

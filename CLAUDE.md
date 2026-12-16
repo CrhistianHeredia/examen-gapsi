@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Task manager evaluado contra una lista de requisitos con pesos (ver `docs/PLAN.md`: decisiones, arquitectura, fases y tareas). Responder al usuario en español.
 
-Estado actual: Fase 2 en curso (back-end con BMad). Historia 1 "Crear y listar mis tareas" implementada: gateway (`GET /me`, `GET/POST /tasks`), servicio Go (`GET/POST /tasks`) y reglas de Firestore. Pendientes: historias 2–4 (`PATCH`/`DELETE`, búsqueda `q`, rate limit/IAM/despliegue). Aún no hay front-end; **actualizar la sección "Comandos" cuando se creen paquetes nuevos**.
+Estado actual: Fase 2 en curso (back-end con BMad). Historias 1 "Crear y listar mis tareas" y 2 "Completar y eliminar mis tareas" implementadas: gateway (`GET /me`, `GET/POST /tasks`, `PATCH/DELETE /tasks/{taskId}`), servicio Go (las mismas rutas de tareas) y reglas de Firestore. Pendientes: historias 3–4 (búsqueda `q`, rate limit/IAM/despliegue). Aún no hay front-end; **actualizar la sección "Comandos" cuando se creen paquetes nuevos**.
 
 ## Arquitectura
 

@@ -28,5 +28,15 @@ export function createTasksRouter(tasksClient) {
     res.status(201).location(`/tasks/${encodeURIComponent(task.id)}`).json(task);
   });
 
+  router.patch('/tasks/:taskId', async (req, res) => {
+    const task = await tasksClient.updateTask({ ...forwarded(req), id: req.params.taskId, body: req.body });
+    res.json(task);
+  });
+
+  router.delete('/tasks/:taskId', async (req, res) => {
+    await tasksClient.deleteTask({ ...forwarded(req), id: req.params.taskId });
+    res.status(204).end();
+  });
+
   return router;
 }

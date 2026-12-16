@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -146,5 +147,77 @@ func TestFirestoreIsolation(t *testing.T) {
 	}
 	if len(p.Items) != 0 {
 		t.Fatalf("B ve %d tareas de A", len(p.Items))
+	}
+}
+
+func TestFirestoreUpdate(t *testing.T) {
+	svc, uid := newEmulatorService(t, nil)
+	ctx := context.Background()
+	created, err := svc.Create(ctx, uid, task.CreateInput{Title: "t", Description: "d"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []bool{true, false} {
+		got, err := svc.Update(ctx, uid, created.ID, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := created
+		want.Completed = v
+		if got.ID != want.ID || got.Title != want.Title || got.Description != want.Description ||
+			got.Completed != v || !got.CreatedAt.Equal(want.CreatedAt) {
+			t.Fatalf("update %v: %+v", v, got)
+		}
+		p, err := svc.List(ctx, uid, task.ListInput{})
+		if err != nil || len(p.Items) != 1 || p.Items[0].Completed != v {
+			t.Fatalf("list tras update %v: %+v (%v)", v, p.Items, err)
+		}
+	}
+}
+
+func TestFirestoreDelete(t *testing.T) {
+	svc, uid := newEmulatorService(t, nil)
+	ctx := context.Background()
+	created, err := svc.Create(ctx, uid, task.CreateInput{Title: "t"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Delete(ctx, uid, created.ID); err != nil {
+		t.Fatal(err)
+	}
+	p, err := svc.List(ctx, uid, task.ListInput{})
+	if err != nil || len(p.Items) != 0 {
+		t.Fatalf("list tras delete: %+v (%v)", p.Items, err)
+	}
+	if err := svc.Delete(ctx, uid, created.ID); !errors.Is(err, task.ErrNotFound) {
+		t.Fatalf("delete repetido: %v", err)
+	}
+	if _, err := svc.Update(ctx, uid, "noexiste", true); !errors.Is(err, task.ErrNotFound) {
+		t.Fatalf("update inexistente: %v", err)
+	}
+}
+
+// INV-1: B no puede modificar ni borrar la tarea de A, y A la conserva intacta.
+func TestFirestoreUpdateDeleteOtherUser(t *testing.T) {
+	svc, prefix := newEmulatorService(t, nil)
+	ctx := context.Background()
+	a, b := prefix+"-a", prefix+"-b"
+	created, err := svc.Create(ctx, a, task.CreateInput{Title: "de A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Update(ctx, b, created.ID, true); !errors.Is(err, task.ErrNotFound) {
+		t.Fatalf("update de B: %v", err)
+	}
+	if err := svc.Delete(ctx, b, created.ID); !errors.Is(err, task.ErrNotFound) {
+		t.Fatalf("delete de B: %v", err)
+	}
+	p, err := svc.List(ctx, a, task.ListInput{})
+	if err != nil || len(p.Items) != 1 || p.Items[0].ID != created.ID || p.Items[0].Completed {
+		t.Fatalf("la tarea de A cambió: %+v (%v)", p.Items, err)
+	}
+	// Tampoco aparece un documento "fantasma" en la colección de B.
+	if p, _ := svc.List(ctx, b, task.ListInput{}); len(p.Items) != 0 {
+		t.Fatalf("B tiene tareas: %+v", p.Items)
 	}
 }

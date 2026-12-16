@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createTasksClient, UpstreamError } from '../src/clients/tasksClient.js';
+import { ProblemError } from '../src/errors/problem.js';
 
 function response(status, body, contentType = 'application/json') {
   return new Response(body, { status, headers: { 'content-type': contentType } });
@@ -24,6 +25,42 @@ describe('TasksClient (Adapter)', () => {
     expect(url2).toBe('http://go:8081/tasks');
     expect(init2.method).toBe('POST');
     expect(init2.body).toBe('{"title":"a"}');
+  });
+
+  it('PATCH y DELETE usan el método correcto y codifican el id en la URL', async () => {
+    const fetch = vi.fn(async () => response(200, '{"id":"a/b","completed":true}'));
+    const client = createTasksClient({ baseUrl: 'http://go:8081', fetch });
+
+    const updated = await client.updateTask({ authorization: 'Bearer t', id: 'a/b ?', body: { completed: true } });
+    expect(updated).toEqual({ id: 'a/b', completed: true });
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe('http://go:8081/tasks/a%2Fb%20%3F');
+    expect(init.method).toBe('PATCH');
+    expect(init.headers.authorization).toBe('Bearer t');
+    expect(init.body).toBe('{"completed":true}');
+
+    fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const deleted = await client.deleteTask({ authorization: 'Bearer t', id: 'abc' });
+    expect(deleted).toBeUndefined();
+    const [url2, init2] = fetch.mock.calls[1];
+    expect(url2).toBe('http://go:8081/tasks/abc');
+    expect(init2.method).toBe('DELETE');
+    expect(init2.body).toBeUndefined();
+    expect(init2.headers['content-type']).toBeUndefined();
+  });
+
+  it.each(['.', '..'])('id %s → ProblemError 404 sin llamar al servicio Go', async (id) => {
+    const fetch = vi.fn();
+    const client = createTasksClient({ baseUrl: 'http://go:8081', fetch });
+    for (const call of [
+      () => client.updateTask({ authorization: 'Bearer t', id, body: { completed: true } }),
+      () => client.deleteTask({ authorization: 'Bearer t', id }),
+    ]) {
+      const err = await Promise.resolve().then(call).catch((e) => e);
+      expect(err).toBeInstanceOf(ProblemError);
+      expect(err.status).toBe(404);
+    }
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('convierte un 4xx en UpstreamError con el mismo body', async () => {

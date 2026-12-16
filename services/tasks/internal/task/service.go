@@ -94,3 +94,32 @@ func (s *Service) List(ctx context.Context, uid string, in ListInput) (Page, err
 	}
 	return page, nil
 }
+
+// MaxTaskID es la longitud máxima de taskId en el contrato (TaskId, 1–128
+// caracteres, no bytes).
+const MaxTaskID = 128
+
+// validTaskID descarta ids que no pueden ser una tarea del usuario: vacíos, con
+// "/" (r.PathValue decodifica %2F y apuntarían a otra ruta de Firestore), "." o
+// "..", de la forma __x__ o de más de 128 caracteres (runas). No llegan al repositorio.
+func validTaskID(id string) bool {
+	return utf8.RuneCountInString(id) <= MaxTaskID && validDocID(id)
+}
+
+// Update marca o desmarca la tarea id de uid como completada (REQ-17).
+// Devuelve ErrNotFound si la tarea no está entre las de uid (INV-1).
+func (s *Service) Update(ctx context.Context, uid, id string, completed bool) (Task, error) {
+	if !validTaskID(id) {
+		return Task{}, ErrNotFound
+	}
+	return s.repo.Update(ctx, uid, id, completed)
+}
+
+// Delete elimina la tarea id de uid (REQ-18). Devuelve ErrNotFound si la tarea
+// no está entre las de uid, también si ya se había borrado (INV-1).
+func (s *Service) Delete(ctx context.Context, uid, id string) error {
+	if !validTaskID(id) {
+		return ErrNotFound
+	}
+	return s.repo.Delete(ctx, uid, id)
+}

@@ -1,4 +1,15 @@
 // Cliente HTTP hacia el servicio Go (rutas internas = rutas públicas /tasks).
+import { ProblemError } from '../errors/problem.js';
+
+/**
+ * Ruta interna de una tarea. "." y ".." son segmentos de punto para WHATWG URL
+ * (también codificados como %2E): fetch los resolvería a otra ruta del Go. No
+ * pueden ser IDs de Firestore, así que se responde 404 sin llamar al servicio.
+ */
+function taskPath(id) {
+  if (id === '.' || id === '..') throw new ProblemError(404, 'La tarea no existe');
+  return `/tasks/${encodeURIComponent(id)}`;
+}
 
 /** 4xx del servicio Go: el gateway lo reenvía sin cambios (AD-7). */
 export class UpstreamError extends Error {
@@ -45,5 +56,11 @@ export function createTasksClient({ baseUrl, fetch = globalThis.fetch }) {
     listTasks: ({ authorization, trace, search }) => call('GET', '/tasks', { authorization, trace, search }),
     /** POST /tasks; devuelve la tarea creada. */
     createTask: ({ authorization, trace, body }) => call('POST', '/tasks', { authorization, trace, body }),
+    /** PATCH /tasks/{id} con {completed}; devuelve la tarea actualizada. */
+    updateTask: ({ authorization, trace, id, body }) =>
+      call('PATCH', taskPath(id), { authorization, trace, body }),
+    /** DELETE /tasks/{id}; el 204 no tiene cuerpo, así que resuelve a undefined. */
+    deleteTask: ({ authorization, trace, id }) =>
+      call('DELETE', taskPath(id), { authorization, trace }),
   };
 }

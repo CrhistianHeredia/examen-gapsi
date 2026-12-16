@@ -163,3 +163,146 @@ func TestBadRequests(t *testing.T) {
 		})
 	}
 }
+
+func createTask(t *testing.T, h http.Handler, token string) task.Task {
+	t.Helper()
+	rec := do(t, h, "POST", "/tasks", token, `{"title":"Preparar demo","description":"d"}`)
+	var got task.Task
+	if rec.Code != 201 || json.Unmarshal(rec.Body.Bytes(), &got) != nil {
+		t.Fatalf("POST: %d %s", rec.Code, rec.Body)
+	}
+	return got
+}
+
+func listTasks(t *testing.T, h http.Handler, token string) []task.Task {
+	t.Helper()
+	rec := do(t, h, "GET", "/tasks", token, "")
+	var page struct {
+		Items []task.Task `json:"items"`
+	}
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &page) != nil {
+		t.Fatalf("GET: %d %s", rec.Code, rec.Body)
+	}
+	return page.Items
+}
+
+func TestPatchToggle(t *testing.T) {
+	h := newServer()
+	created := createTask(t, h, "token-u1")
+	for _, v := range []bool{true, false} {
+		body := `{"completed":false}`
+		if v {
+			body = `{"completed":true}`
+		}
+		rec := do(t, h, "PATCH", "/tasks/"+created.ID, "token-u1", body)
+		var got task.Task
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &got) != nil {
+			t.Fatalf("PATCH %v: %d %s", v, rec.Code, rec.Body)
+		}
+		want := created
+		want.Completed = v
+		if !got.CreatedAt.Equal(want.CreatedAt) || got.ID != want.ID || got.Title != want.Title ||
+			got.Description != want.Description || got.Completed != v {
+			t.Fatalf("PATCH %v: %+v", v, got)
+		}
+		items := listTasks(t, h, "token-u1")
+		if len(items) != 1 || items[0].Completed != v {
+			t.Fatalf("GET tras PATCH %v: %+v", v, items)
+		}
+	}
+}
+
+func TestDeleteTask(t *testing.T) {
+	h := newServer()
+	created := createTask(t, h, "token-u1")
+	rec := do(t, h, "DELETE", "/tasks/"+created.ID, "token-u1", "")
+	if rec.Code != 204 || rec.Body.Len() != 0 {
+		t.Fatalf("DELETE: %d %q", rec.Code, rec.Body)
+	}
+	if items := listTasks(t, h, "token-u1"); len(items) != 0 {
+		t.Fatalf("la tarea sigue listada: %+v", items)
+	}
+	rec = do(t, h, "DELETE", "/tasks/"+created.ID, "token-u1", "")
+	if rec.Code != 404 || decodeProblem(t, rec).Status != 404 {
+		t.Fatalf("DELETE repetido: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestPatchDeleteNotFound(t *testing.T) {
+	h := newServer()
+	a := createTask(t, h, "token-a")
+	for _, id := range []string{a.ID, "noexiste", "x%2Fy", "%2E%2E"} {
+		for _, m := range []string{"PATCH", "DELETE"} {
+			body := ""
+			if m == "PATCH" {
+				body = `{"completed":true}`
+			}
+			rec := do(t, h, m, "/tasks/"+id, "token-b", body)
+			if rec.Code != 404 || decodeProblem(t, rec).Status != 404 {
+				t.Fatalf("%s %s: %d %s", m, id, rec.Code, rec.Body)
+			}
+		}
+	}
+	items := listTasks(t, h, "token-a")
+	if len(items) != 1 || items[0].Completed || items[0].ID != a.ID {
+		t.Fatalf("la tarea de A cambió: %+v", items)
+	}
+}
+
+func TestPatchBadRequests(t *testing.T) {
+	h := newServer()
+	created := createTask(t, h, "token-u1")
+	cases := []struct{ name, body, field string }{
+		{"sin completed", `{}`, "completed"},
+		{"completed null", `{"completed":null}`, "completed"},
+		{"campo extra", `{"completed":true,"title":"x"}`, ""},
+		{"solo title", `{"title":"x"}`, ""},
+		{"completed string", `{"completed":"si"}`, ""},
+		{"json roto", `{`, ""},
+		{"datos tras el json", `{"completed":true} basura`, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			rec := do(t, h, "PATCH", "/tasks/"+created.ID, "token-u1", c.body)
+			p := decodeProblem(t, rec)
+			if rec.Code != 400 || p.Status != 400 {
+				t.Fatalf("%d %s", rec.Code, rec.Body)
+			}
+			if c.field != "" && (len(p.Errors) == 0 || p.Errors[0].Field != c.field) {
+				t.Fatalf("errors = %+v, se esperaba %s", p.Errors, c.field)
+			}
+		})
+	}
+	if items := listTasks(t, h, "token-u1"); items[0].Completed {
+		t.Fatal("un PATCH inválido cambió la tarea")
+	}
+}
+
+func TestPatchDeleteUnauthorized(t *testing.T) {
+	h := newServer()
+	created := createTask(t, h, "token-u1")
+	for _, tok := range []string{"", "malo"} {
+		for _, m := range []string{"PATCH", "DELETE"} {
+			rec := do(t, h, m, "/tasks/"+created.ID, tok, `{"completed":true}`)
+			if rec.Code != 401 || decodeProblem(t, rec).Status != 401 {
+				t.Fatalf("%s token %q: %d %s", m, tok, rec.Code, rec.Body)
+			}
+		}
+	}
+	if items := listTasks(t, h, "token-u1"); len(items) != 1 || items[0].Completed {
+		t.Fatalf("la tarea cambió sin token: %+v", items)
+	}
+}
+
+func TestRequestLogPatternWithID(t *testing.T) {
+	var buf bytes.Buffer
+	h := httpapi.New(task.NewService(store.NewMemory(), nil), fakeVerifier{}, slog.New(slog.NewJSONHandler(&buf, nil)))
+	do(t, h, "DELETE", "/tasks/abc", "token-u1", "")
+	var line map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &line); err != nil {
+		t.Fatal(err)
+	}
+	if line["route"] != "DELETE /tasks/{id}" || line["status"] != float64(404) {
+		t.Fatalf("línea de log = %v", line)
+	}
+}

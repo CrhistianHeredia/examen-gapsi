@@ -175,3 +175,61 @@ func TestListPaginationSameCreatedAt(t *testing.T) {
 		t.Fatalf("se esperaban 25 tareas distintas, hay %d", len(seen))
 	}
 }
+
+func TestUpdateToggle(t *testing.T) {
+	svc := task.NewService(store.NewMemory(), nil)
+	ctx := context.Background()
+	created, _ := svc.Create(ctx, "u1", task.CreateInput{Title: "t", Description: "d"})
+	for _, v := range []bool{true, false} {
+		got, err := svc.Update(ctx, "u1", created.ID, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := created
+		want.Completed = v
+		if got != want {
+			t.Fatalf("update %v: %+v, se esperaba %+v", v, got, want)
+		}
+		p, _ := svc.List(ctx, "u1", task.ListInput{})
+		if len(p.Items) != 1 || p.Items[0] != want {
+			t.Fatalf("list tras update %v: %+v", v, p.Items)
+		}
+	}
+}
+
+func TestDelete(t *testing.T) {
+	svc := task.NewService(store.NewMemory(), nil)
+	ctx := context.Background()
+	keep, _ := svc.Create(ctx, "u1", task.CreateInput{Title: "queda"})
+	gone, _ := svc.Create(ctx, "u1", task.CreateInput{Title: "se va"})
+	if err := svc.Delete(ctx, "u1", gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := svc.List(ctx, "u1", task.ListInput{})
+	if len(p.Items) != 1 || p.Items[0].ID != keep.ID {
+		t.Fatalf("list tras delete: %+v", p.Items)
+	}
+	if err := svc.Delete(ctx, "u1", gone.ID); !errors.Is(err, task.ErrNotFound) {
+		t.Fatalf("delete repetido: %v", err)
+	}
+}
+
+// INV-1: la tarea de otro usuario, una inexistente y un id inválido son 404.
+func TestUpdateDeleteNotFound(t *testing.T) {
+	svc := task.NewService(store.NewMemory(), nil)
+	ctx := context.Background()
+	a, _ := svc.Create(ctx, "a", task.CreateInput{Title: "de A"})
+	ids := []string{a.ID, "noexiste", "", ".", "..", "x/y", a.ID + "/z", "__name__", strings.Repeat("a", 129)}
+	for _, id := range ids {
+		if _, err := svc.Update(ctx, "b", id, true); !errors.Is(err, task.ErrNotFound) {
+			t.Fatalf("update %q: %v", id, err)
+		}
+		if err := svc.Delete(ctx, "b", id); !errors.Is(err, task.ErrNotFound) {
+			t.Fatalf("delete %q: %v", id, err)
+		}
+	}
+	p, _ := svc.List(ctx, "a", task.ListInput{})
+	if len(p.Items) != 1 || p.Items[0] != a {
+		t.Fatalf("la tarea de A cambió: %+v", p.Items)
+	}
+}

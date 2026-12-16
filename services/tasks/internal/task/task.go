@@ -5,8 +5,13 @@ package task
 
 import (
 	"context"
+	"errors"
 	"time"
 )
+
+// ErrNotFound indica que la tarea no existe entre las del usuario. Una tarea
+// ajena es indistinguible de una inexistente (INV-1): ambas son 404.
+var ErrNotFound = errors.New("tarea no encontrada")
 
 // Task es una tarea de un usuario (users/{uid}/tasks/{id}).
 type Task struct {
@@ -33,6 +38,11 @@ type TaskRepository interface {
 	// empezando después de after (si no es nil). hasMore indica si existe al
 	// menos una tarea más después de la última devuelta.
 	List(ctx context.Context, uid string, limit int, after *Cursor) (items []Task, hasMore bool, err error)
+	// Update fija completed en la tarea id de uid y devuelve la tarea completa.
+	// Devuelve ErrNotFound si no existe en users/{uid}/tasks.
+	Update(ctx context.Context, uid, id string, completed bool) (Task, error)
+	// Delete borra la tarea id de uid. Devuelve ErrNotFound si no existe.
+	Delete(ctx context.Context, uid, id string) error
 }
 
 // FieldError describe un error de validación de un campo.
