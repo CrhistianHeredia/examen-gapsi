@@ -31,6 +31,30 @@ describe('TasksPage lista', () => {
     expect(listTasks).toHaveBeenNthCalledWith(2, { q: '', cursor: 'c1' })
   })
 
+  it('el listado y el centinela están dentro de task-scroll con overflow-y-auto', async () => {
+    const listTasks = vi.fn().mockResolvedValueOnce(page1)
+    renderWithProviders(<TasksPage />, { repository: { listTasks } })
+    const first = await screen.findByText('Tarea 1')
+    const scroll = screen.getByTestId('task-scroll')
+    expect(scroll).toHaveClass('overflow-y-auto', 'min-h-0', 'flex-1')
+    expect(scroll).toContainElement(first)
+    expect(scroll.querySelector('[aria-hidden="true"].h-1')).not.toBeNull()
+  })
+
+  it('el h1, el buscador y «Agregar tarea» están fuera del contenedor desplazable', async () => {
+    const listTasks = vi.fn().mockResolvedValueOnce(page1)
+    renderWithProviders(<TasksPage />, { repository: { listTasks } })
+    await screen.findByText('Tarea 1')
+    const scroll = screen.getByTestId('task-scroll')
+    for (const el of [
+      screen.getByRole('heading', { name: 'Tus tareas' }),
+      screen.getByRole('searchbox'),
+      screen.getByRole('button', { name: 'Agregar tarea' }),
+    ]) {
+      expect(scroll).not.toContainElement(el)
+    }
+  })
+
   it('tras la última página no vuelve a pedir', async () => {
     const listTasks = vi.fn().mockResolvedValueOnce(page1).mockResolvedValueOnce(page2)
     renderWithProviders(<TasksPage />, { repository: { listTasks } })

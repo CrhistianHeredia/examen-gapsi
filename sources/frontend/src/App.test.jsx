@@ -31,6 +31,15 @@ describe('App', () => {
     expect(screen.getByText('Tus tareas')).toBeInTheDocument()
   })
 
+  it('con sesión, el layout es una columna de alto completo: header fijo y main flexible', () => {
+    const { container } = renderWithProviders(<App />, { repository })
+    const root = container.firstElementChild
+    expect(root).toHaveClass('flex', 'h-dvh', 'flex-col')
+    expect(screen.getByRole('banner')).toHaveClass('shrink-0')
+    expect(screen.getByRole('main')).toHaveClass('min-h-0', 'flex-1')
+    expect(root).toContainElement(screen.getByRole('main'))
+  })
+
   it('al pasar a signedOut vacía la caché', () => {
     const { queryClient, rerender } = renderWithProviders(<App />, { repository })
     queryClient.setQueryData(['tasks', ''], { pages: [], pageParams: [] })

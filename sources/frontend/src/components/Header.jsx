@@ -9,7 +9,7 @@ export default function Header() {
   const person = me ?? (isPending ? null : auth.user)
 
   return (
-    <header className="border-b border-slate-200 bg-white">
+    <header className="relative z-30 shrink-0 border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
         <p className="text-lg font-semibold text-slate-900">Task Manager</p>
         {person ? (

@@ -213,7 +213,8 @@ export default function TasksPage() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6">
+    <main className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4 pt-6">
+      <div className="shrink-0">
       <h1 ref={headingRef} tabIndex={-1} className="mb-4 text-xl font-semibold text-slate-900 focus:outline-none">Tus tareas</h1>
       <div className="mb-4 flex items-start gap-2">
         <SearchBar value={text} onChange={changeText} />
@@ -232,7 +233,11 @@ export default function TasksPage() {
           <Notice kind={actionNotice.kind} message={actionNotice.message} onClose={() => setActionNotice(null)} />
         </div>
       )}
-      {body}
+      </div>
+      {/* D29: solo el listado se desplaza; el centinela vive dentro, así el observador respeta el recorte */}
+      <div data-testid="task-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6">
+        {body}
+      </div>
       <TaskFormDialog
         open={creating}
         onSubmit={submitCreate}
