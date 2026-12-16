@@ -72,6 +72,8 @@ Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, S
 
 ## Comandos
 
+- Skill del proyecto `task-manager` (`.claude/skills/task-manager/`): contexto resumido y scripts `dev-up.sh` / `status.sh` / `uid.sh` / `dev-down.sh` (stack local completo con emuladores) y `check.sh [contract|frontend|gateway|go|rules|all]` (lo mismo que el CI).
+
 - Lint del contrato: `npx @redocly/cli lint oas/openapi.yaml` (config en `redocly.yaml`; debe quedar sin avisos).
 - Cualquier cambio al contrato se registra como nueva iteración en `ia/vibecoding/openapi-log.md` (prompt → resultado → linter) y sube `info.version`.
 
