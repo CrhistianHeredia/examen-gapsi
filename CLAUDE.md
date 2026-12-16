@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Task manager evaluado contra una lista de requisitos con pesos (ver `docs/PLAN.md`: decisiones, arquitectura, fases y tareas). Responder al usuario en español.
 
-Estado actual: Fase 0 (base). Aún no hay código ni comandos de build/test; **actualizar la sección "Comandos" cuando se creen**.
+Estado actual: Fase 1 completa (contrato OpenAPI). Aún no hay código de aplicación; **actualizar la sección "Comandos" cuando se creen**.
 
 ## Arquitectura
 
@@ -33,13 +33,15 @@ Firestore: users/{uid}/tasks/{taskId}         db/
 - Eliminar requiere confirmación en la UI.
 - Fecha `dd-MMM-yy` con mes en inglés (`16-Dec-26`), hora `HH:mm`, zona horaria del navegador.
 - Paginado: 20 por página, por cursor (`startAfter`), orden `createdAt desc`; el front usa scroll infinito.
+- Búsqueda: `GET /tasks?q=` filtra por palabra en título y descripción. Cada tarea guarda `searchTokens` (palabras en minúscula y sin acentos) y se consulta con `array-contains`, que necesita un índice compuesto con `createdAt desc`. No es búsqueda por subcadena.
+- El front cachea las páginas ya cargadas por cada filtro.
 
 ## Metodologías obligatorias (son requisitos evaluados — respetarlas)
 
 | Parte | Metodología | Evidencia |
 |---|---|---|
 | Contrato OpenAPI | VibeCoding (prompts iterativos) | log de prompts en `docs/vibecoding/` |
-| Back-end (gateway + servicio Go) | BMad, ≥2 agentes (skills en `.claude/skills/bmad-*`: analyst/pm → architect → po → dev) | `docs/prd.md`, `docs/architecture.md`, `docs/stories/` |
+| Back-end (gateway + servicio Go) | BMad (config en `_bmad/`). Equipo: Architect (Winston) → PO (Sofia) → Dev (Amelia, `bmad-build`) → QA (`bmad-qa-generate-e2e-tests`, `bmad-code-review`) | `_bmad-output/` |
 | Front-end | SDD: spec → plan → tasks → implementación | `docs/frontend/spec.md`, `plan.md`, `tasks.md` |
 
 No implementar back-end fuera del flujo BMad ni front-end sin spec/plan/tasks previos en `docs/frontend/`.
@@ -53,9 +55,13 @@ Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, S
 
 - Front: React + Vite + Tailwind + FontAwesome. Gateway: Node.js. Servicio: Go. GraphQL y tests deseables (GraphQL al final).
 - Herramientas locales: Node 26 (nvm), Go en `~/.local/go`, JDK 21 en `~/.local/jdk` (para el emulador de Firestore), Firebase CLI, gcloud, Docker. Go y Java se añaden al PATH vía `~/.bashrc`.
-- GCP: Cloud Run, Artifact Registry, Firestore Native, Firebase Hosting/Auth, Secret Manager. Project ID: _pendiente de confirmar_.
+- GCP: Cloud Run, Artifact Registry, Firestore Native, Firebase Hosting/Auth, Secret Manager. Project ID: `gipsatest-cb903` (nombre visible "gipsatest"; ya es el proyecto por defecto de gcloud), región `us-central1`.
+- Recursos ya creados: Firestore `(default)` Native; Artifact Registry `task-manager` (docker); service accounts `sa-gateway@…` (ejecuta el gateway) y `sa-tasks@…` (ejecuta el servicio Go, con `roles/datastore.user`). Al desplegar el servicio Go, dar a `sa-gateway` `roles/run.invoker` **solo sobre ese servicio**.
 - Nunca commitear claves de service account (ya cubierto en `.gitignore`).
 
 ## Comandos
 
-_Pendiente: se completa al crear cada paquete (frontend, gateway, services/tasks, db)._
+- Lint del contrato: `npx @redocly/cli lint api/openapi.yaml` (config en `redocly.yaml`; debe quedar sin avisos).
+- Cualquier cambio al contrato se registra como nueva iteración en `docs/vibecoding/openapi-log.md` (prompt → resultado → linter) y sube `info.version`.
+
+_Resto pendiente: se completa al crear cada paquete (frontend, gateway, services/tasks, db)._

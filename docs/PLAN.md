@@ -13,6 +13,9 @@
 | Cloud | GCP: Cloud Run (gateway público + servicio privado), Firestore Native, Firebase Hosting, Firebase Auth (Google) |
 | Front | React + Vite + Tailwind + FontAwesome |
 | GraphQL | Se implementa al final (Fase 6) |
+| Búsqueda | Filtro de texto sobre título y descripción, en backend: se guarda `searchTokens` (palabras en minúscula y sin acentos) y se consulta con `array-contains`, compatible con el paginado por cursor |
+| Caching (front) | Caché de páginas ya cargadas por filtro en el cliente |
+| GCP | Proyecto `gipsatest-cb903`, región `us-central1` |
 
 ### Supuestos por defecto (no confirmados explícitamente)
 - Una tarea completada se puede volver a marcar como pendiente (toggle).
@@ -39,7 +42,9 @@
 ### Estructura del monorepo
 ```
 api/openapi.yaml        contrato (VibeCoding)
-docs/                   PLAN, artefactos BMad (prd, architecture, stories), SDD front, log VibeCoding
+_bmad/                  configuración de BMad
+_bmad-output/           artefactos BMad del back (arquitectura, épicas, historias)
+docs/                   PLAN, SDD front, log VibeCoding
 frontend/               React (SDD)
 gateway/                Node.js API Gateway (BMad)
 services/tasks/         Go service (BMad)
@@ -55,26 +60,26 @@ infra/                  scripts de despliegue GCP
 ## Fases y tareas
 
 ### Fase 0 — Base
-1. `git init` + estructura del monorepo
-2. Instalar Go, Firebase CLI, BMad Method
-3. Configurar GCP: facturación, APIs (run, artifactregistry, cloudbuild, firestore, secretmanager, iamcredentials), Firestore Native, Firebase Auth con Google, OAuth consent, Artifact Registry, service accounts
-4. CLAUDE.md con convenciones
+1. ✅ `git init` + estructura del monorepo
+2. ✅ Instalar Go, Firebase CLI, BMad Method
+3. ✅ Configurar GCP: facturación, APIs (run, artifactregistry, cloudbuild, firestore, secretmanager, iamcredentials), Firestore Native, Firebase Auth con Google, OAuth consent, Artifact Registry, service accounts
+4. ✅ CLAUDE.md con convenciones
 
 ### Fase 1 — Contrato OpenAPI (VibeCoding)
-5. Generar `api/openapi.yaml` por prompts iterativos; guardar log en `docs/vibecoding/`
-6. Endpoints: `GET /me`, `GET /tasks?limit=20&cursor=`, `POST /tasks`, `PATCH /tasks/{id}`, `DELETE /tasks/{id}`
-7. Schemas: `Task {id, title, description, completed, createdAt}`, `TaskPage {items, nextCursor}`, `Error`; `bearerAuth`
-8. Lint del spec (Spectral/Redocly)
+5. ✅ Generar `api/openapi.yaml` por prompts iterativos; guardar log en `docs/vibecoding/`
+6. ✅ Endpoints: `GET /me`, `GET /tasks?limit=20&cursor=&q=`, `POST /tasks`, `PATCH /tasks/{id}`, `DELETE /tasks/{id}`
+7. ✅ Schemas: `Task {id, title, description, completed, createdAt}`, `TaskPage {items, nextCursor}`, `Error`; `bearerAuth`
+8. ✅ Lint del spec (Spectral/Redocly)
 
 ### Fase 2 — Back-end (BMad, ≥2 agentes)
-9. Analyst/PM → `docs/prd.md`
-10. Architect → `docs/architecture.md`
-11. Scrum Master → `docs/stories/`
-12. Dev → servicio Go + gateway Node
-13. QA → tests unitarios (`go test`, Vitest)
+9. Architect (Winston) → arquitectura en `_bmad-output/`
+10. PO (Sofia) → épicas e historias en `_bmad-output/`
+11. Dev (Amelia, `bmad-build`) → implementación por historia
+12. QA (`bmad-qa-generate-e2e-tests` + `bmad-code-review`) → tests de API y revisión
+13. Tests unitarios (`go test`, Vitest) dentro de cada historia
 
 ### Fase 3 — Base de datos
-14. `db/firestore.indexes.json`, `db/firestore.rules` (deny client access)
+14. `db/firestore.indexes.json` (incluye índice compuesto `searchTokens` + `createdAt desc`), `db/firestore.rules` (deny client access)
 15. Scripts: recrear estructura, seed, limpieza
 16. Pruebas con emulador Firestore
 
