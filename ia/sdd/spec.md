@@ -47,14 +47,14 @@ Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
 - **FE-21 — Tarea ya inexistente:** IF el `PATCH` o el `DELETE` responden `404`, THEN la app shall quitar la tarea de la lista y avisar «La tarea ya no existe».
 
 ### Búsqueda
-- **FE-22 — Buscar:** WHEN el usuario escribe una palabra en el buscador y deja de teclear 300 ms, la app shall listar solo las tareas que la contienen completa en título o descripción (`GET /tasks?q=`), con el mismo scroll infinito.
-- **FE-23 — Una palabra:** IF el texto (recortado) tiene espacios, símbolos o más de 50 caracteres (se admiten letras con sus acentos, también los combinados, y números, como el `pattern` del contrato 0.4.0), THEN la app shall avisar «Busca una sola palabra (letras y números)» y no llamar al gateway.
-- **FE-24 — Limpiar:** WHEN el buscador queda vacío, la app shall volver a la lista completa.
-- **FE-25 — Sin resultados:** IF la búsqueda no encuentra tareas, THEN la app shall decirlo mostrando la palabra buscada.
+- **FE-22 — Buscar (en el navegador):** WHEN el usuario escribe en el buscador, la app shall mostrar al momento solo las tareas cuyo título o descripción contienen el texto, sin distinguir mayúsculas ni acentos y también como parte de una palabra («nu» encuentra «Nueva»). Si hay varias palabras, la tarea debe contenerlas todas. El filtro se aplica en el navegador sobre la lista completa; no se llama a `GET /tasks?q=`.
+- **FE-23 — Búsqueda completa:** WHILE hay un filtro activo y quedan páginas sin cargar, la app shall cargarlas una tras otra (indicando «Buscando en todas tus tareas…») para que el resultado no dependa de cuánto se había desplazado el usuario.
+- **FE-24 — Limpiar:** WHEN el buscador queda vacío, la app shall volver a la lista completa con su scroll infinito.
+- **FE-25 — Sin resultados:** IF ninguna tarea coincide (con todas las páginas cargadas), THEN la app shall decirlo mostrando el texto buscado: «No hay tareas que coincidan con «texto».».
 
 ### Caché
-- **FE-26 — Páginas cacheadas:** WHEN el usuario vuelve a un filtro ya cargado (lista completa o una palabra), la app shall mostrar al instante las páginas que ya tenía, sin pedirlas de nuevo.
-- **FE-27 — Coherencia tras escribir:** WHEN una tarea se crea, cambia o se elimina, la app shall actualizar o quitar esa tarea en todas las páginas cacheadas, y descartar las búsquedas cacheadas cuyo resultado pueda haber cambiado por una tarea nueva.
+- **FE-26 — Páginas cacheadas:** la lista completa se cachea por páginas; buscar o limpiar el buscador no vuelve a pedir las páginas ya cargadas.
+- **FE-27 — Coherencia tras escribir:** WHEN una tarea se crea, cambia o se elimina, la app shall actualizar o quitar esa tarea en las páginas cacheadas; el filtro activo se recalcula solo.
 - **FE-28 — Alcance de la caché:** la caché shall vivir solo en memoria durante la sesión (se pierde al recargar o al cerrar sesión).
 
 ### Errores y estados
@@ -154,7 +154,7 @@ El front se escribió contra el contrato v0.3.0 dejando previstos los cambios co
 |---|---|---|
 | `429` con `RateLimit`/`Retry-After` | En el contrato; el gateway expone `Retry-After` por CORS | Ninguno: FE-30 ya lee `Retry-After` (A19) |
 | `504` por timeout y `500` sin detalle | En el contrato | Ninguno: FE-30 |
-| `q` solo letras y dígitos (`400`) | `pattern: '^[\p{L}\p{M}\p{N}]+$'` | FE-23 acepta también marcas combinadas (`\p{M}`), igual que el contrato |
+| `q` solo letras y dígitos (`400`) | `pattern: '^[\p{L}\p{M}\p{N}]+$'` | Ya no se usa: desde la enmienda de búsqueda (§8) el front filtra en el navegador |
 | `PATCH`/`DELETE` | Historia 2 | Ninguno; se comprueba en la verificación de punta a punta |
 | CORS solo desde el dominio de Hosting | `CORS_ORIGIN` = `https://gipsatest-cb903.web.app`, `https://gipsatest-cb903.firebaseapp.com` | NF-09: el front se publica en Firebase Hosting |
 | URL del gateway en Cloud Run | `task-gateway` público en `us-central1` | NF-09: `VITE_API_URL` del build de producción |
@@ -164,9 +164,8 @@ El front se escribió contra el contrato v0.3.0 dejando previstos los cambios co
 ## 8. Decisiones tomadas en este spec (propuestas, a confirmar)
 
 - Sin edición de título ni descripción: el contrato solo permite cambiar `completed`.
-- Búsqueda con espera de 300 ms tras teclear y validación local de «una sola palabra».
 - Toggle optimista con reversión (FE-17/18); el alta y el borrado esperan la respuesta del gateway.
-- Al crear una tarea se descartan las búsquedas cacheadas, porque la nueva tarea podría coincidir con ellas (FE-27).
 - Caché solo en memoria (FE-28): simple y sin datos de un usuario en el disco de otro.
 - UI en español; solo los meses van en inglés, por la regla de formato de fecha.
 - Enmienda UI/UX (aprobada por el usuario): el alta pasa a un diálogo, buscador y «Agregar tarea» comparten fila para subir el listado, y el usuario y «Cerrar sesión» se agrupan en un menú desplegable.
+- Enmienda de búsqueda (decidida por el usuario el 16-Dec-26): la búsqueda por palabra completa del back-end (`q`) no daba resultados al escribir parte de una palabra; se pasa a filtrar en el navegador por subcadena (FE-22…25). El endpoint `q` sigue en el contrato y en el gateway, sin uso desde el front.

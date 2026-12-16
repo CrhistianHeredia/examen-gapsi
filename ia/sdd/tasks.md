@@ -381,6 +381,30 @@ it('Header: si /me falla usa el usuario de Firebase; mientras carga, esqueleto')
 - [ ] **Step 5: Commit** `feat(frontend): menú de usuario en el header`.
 - [ ] **Step 6: Cierre de la enmienda.** `npx vitest run` y `npm run build` en verde; revisión a 360 px y con teclado (pasos 3, 4, 5 y 8 de la verificación manual).
 
+### Task 15: Búsqueda en el navegador
+
+Enmienda de búsqueda (plan §11, D22–D25; spec FE-22…27).
+
+**Files:**
+- Modify: `sources/frontend/src/lib/searchQuery.js`, `sources/frontend/src/containers/TasksPage.jsx`, `sources/frontend/src/components/EmptyState.jsx`, `sources/frontend/src/components/SearchBar.jsx` (sin error de validación), `sources/frontend/src/tasks/useTaskMutations.js`
+- Delete si quedan sin uso: `sources/frontend/src/hooks/useDebouncedValue.js` (y su test)
+- Test: `sources/frontend/src/lib/searchQuery.test.js`, `sources/frontend/src/containers/TasksPage.search.test.jsx` (se reescribe), `sources/frontend/src/tasks/useCreateTask.test.jsx`
+
+- [ ] **Step 1: Tests que fallan**
+
+```js
+it('matchesSearch: «nu» encuentra «Nueva tarea»; «CAFE» encuentra «café»; «cafe\u0301» encuentra «café»')
+it('matchesSearch: busca también en la descripción; varias palabras exigen todas; vacío = todas')
+it('escribir «nu» filtra al momento sin llamar a listTasks con q')                  // FE-22
+it('con filtro y nextCursor, carga las páginas restantes y muestra coincidencias de la página 2') // FE-23
+it('sin coincidencias tras cargar todo: «No hay tareas que coincidan con «zzz».»')   // FE-25
+it('vaciar el buscador vuelve a la lista completa sin pedir páginas de nuevo')      // FE-24, FE-26
+it('crear una tarea que coincide con el filtro activo la muestra filtrada')         // FE-27
+```
+
+- [ ] **Step 2:** FAIL → **Step 3:** implementar D22–D25 → **Step 4:** PASS de toda la suite y `npm run build`.
+- [ ] **Step 5: Commit** `feat(frontend): búsqueda en el navegador por subcadena`.
+
 ## Cobertura del spec
 
 | FE / NF | Tarea |
@@ -400,6 +424,7 @@ it('Header: si /me falla usa el usuario de Firebase; mientras carga, esqueleto')
 | FE-32, 33 (y FE-13, 15 en diálogo) | T13 |
 | FE-34 (y FE-04, 05 en el menú) | T14 |
 | NF-10 | T12 |
+| FE-22…27 (enmienda de búsqueda) | T15 |
 
 ## Verificación manual de punta a punta
 

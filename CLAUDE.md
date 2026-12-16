@@ -44,8 +44,8 @@ Firestore: users/{uid}/tasks/{taskId}         scripts-db/
 - Eliminar requiere confirmación en la UI.
 - Fecha `dd-MMM-yy` con mes en inglés (`16-Dec-26`), hora `HH:mm`, zona horaria del navegador.
 - Paginado: 20 por página, por cursor (`startAfter`), orden `createdAt desc`; el front usa scroll infinito.
-- Búsqueda: `GET /tasks?q=` filtra por palabra en título y descripción. Cada tarea guarda `searchTokens` (palabras en minúscula y sin acentos) y se consulta con `array-contains`, que necesita un índice compuesto con `createdAt desc`. No es búsqueda por subcadena.
-- El front cachea las páginas ya cargadas por cada filtro.
+- Búsqueda: `GET /tasks?q=` filtra por palabra en título y descripción. Cada tarea guarda `searchTokens` (palabras en minúscula y sin acentos) y se consulta con `array-contains`, que necesita un índice compuesto con `createdAt desc`. No es búsqueda por subcadena. El front no lo usa: filtra en el navegador por subcadena sobre la lista completa (enmienda SDD en `ia/sdd/`).
+- El front cachea las páginas ya cargadas de la lista completa.
 
 ## Metodologías obligatorias (son requisitos evaluados — respetarlas)
 

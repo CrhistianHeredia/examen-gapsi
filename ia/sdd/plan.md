@@ -62,7 +62,7 @@ sources/frontend/
     config.js                lee y valida VITE_*
     lib/firebase.js          initializeApp + getAuth (+ emulador)
     lib/formatDate.js        formatTaskDate(iso) → "16-Dec-26 15:04"
-    lib/searchQuery.js       normalizeSearch(text) → {q, valid}
+    lib/searchQuery.js       normalizeText(text), matchesSearch(task, text)
     api/ApiError.js          ApiError, errorMessage(err)
     api/httpClient.js        createHttpClient({baseUrl, getToken, onUnauthorized})
     api/tasksRepository.js   createTasksRepository(http)
@@ -159,7 +159,15 @@ Archivos nuevos: `src/components/Modal.jsx`, `src/components/TaskFormDialog.jsx`
 <UserMenu person={User|null} onSignOut />
 ```
 
-## 11. Fuera de este plan
+## 11. Enmienda de búsqueda en el navegador (FE-22…27)
+
+- **D22 — Una sola caché:** `TasksPage` usa siempre `useTasks('')`; la clave `['tasks', '']` es la única lista. Desaparecen el debounce, `lastValidQ` y la validación de «una palabra» (`lib/searchQuery.js` pasa a exportar `normalizeText(text)` y `matchesSearch(task, text)`).
+- **D23 — Coincidencia:** `normalizeText` = `text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase()`; `matchesSearch` parte el texto recortado por espacios y exige que cada palabra normalizada aparezca como subcadena en `normalizeText(title + ' ' + description)`. Texto vacío = todas.
+- **D24 — Cargar el resto:** mientras el filtro no está vacío y `hasNextPage`, un efecto llama a `fetchNextPage()` cuando no hay una carga en curso ni error de página (una petición a la vez; con 120 lecturas/min por usuario del gateway alcanza para unas 2400 tareas por minuto). Mientras carga se muestra «Buscando en todas tus tareas…»; un fallo usa el mismo aviso con «Reintentar» de FE-31. Con filtro el centinela del scroll infinito no se usa.
+- **D25 — Limpieza:** `useCreateTask` ya no descarta ni invalida búsquedas (ya no hay claves con `q`); `tasksRepository.listTasks` conserva el parámetro `q` porque es parte del contrato. `EmptyState` muestra «No hay tareas que coincidan con «texto».» con filtro.
+
+## 12. Fuera de este plan
+
 
 
 
