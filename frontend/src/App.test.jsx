@@ -4,6 +4,7 @@ import App from './App.jsx'
 import { renderWithProviders } from '../test/renderWithProviders.jsx'
 
 const repository = {
+  listTasks: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
   getMe: vi.fn().mockResolvedValue({ uid: 'u1', name: 'Ana Pérez', email: 'ana.perez@gmail.com' }),
 }
 

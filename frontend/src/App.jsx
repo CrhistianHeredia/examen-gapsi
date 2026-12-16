@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from './auth/AuthProvider.jsx'
 import LoginScreen from './components/LoginScreen.jsx'
 import Header from './components/Header.jsx'
+import TasksPage from './containers/TasksPage.jsx'
 
 export default function App() {
   const auth = useAuth()
@@ -23,13 +24,10 @@ export default function App() {
   if (auth.status === 'signedOut') {
     return <LoginScreen expired={auth.expired} onSignIn={auth.signIn} />
   }
-  // Marcador: la Tarea 6 lo reemplaza por TasksPage
   return (
     <>
       <Header />
-      <main className="p-4">
-        <h1>Tus tareas</h1>
-      </main>
+      <TasksPage />
     </>
   )
 }
