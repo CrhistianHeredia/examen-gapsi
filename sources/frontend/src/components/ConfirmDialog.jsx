@@ -1,36 +1,15 @@
-import { useEffect, useId, useRef } from 'react'
+import { useId, useRef } from 'react'
+import Modal from './Modal.jsx'
 
-// Diálogo modal de confirmación; el foco inicial va a «Cancelar» y Escape cancela
+// Diálogo de confirmación sobre Modal; el foco inicial va a «Cancelar»
 export default function ConfirmDialog({ open, title, onConfirm, onCancel, pending = false }) {
   const headingId = useId()
   const cancelRef = useRef(null)
-  const onCancelRef = useRef(onCancel)
-  onCancelRef.current = onCancel
-  const pendingRef = useRef(pending)
-  pendingRef.current = pending
-
-  useEffect(() => {
-    if (!open) return undefined
-    cancelRef.current?.focus()
-    const onKeyDown = (e) => {
-      // Con el DELETE en curso no se puede cancelar (cerraría el diálogo de otra tarea)
-      if (e.key === 'Escape' && !pendingRef.current) onCancelRef.current()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open])
-
-  if (!open) return null
   const button =
     'rounded-md px-3 py-1.5 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500'
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={headingId}
-        className="w-full max-w-sm rounded-lg bg-white p-4 shadow-lg"
-      >
+    // Con el DELETE en curso no se puede cancelar (cerraría el diálogo de otra tarea)
+    <Modal open={open} labelledBy={headingId} onClose={onCancel} locked={pending} initialFocusRef={cancelRef}>
         <h2 id={headingId} className="break-words text-base font-semibold text-slate-900">
           {`¿Eliminar "${title}"?`}
         </h2>
@@ -53,7 +32,6 @@ export default function ConfirmDialog({ open, title, onConfirm, onCancel, pendin
             Eliminar
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

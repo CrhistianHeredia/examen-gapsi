@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTasks } from '../tasks/useTasks.js'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll.js'
 import { errorMessage } from '../api/ApiError.js'
@@ -48,7 +48,7 @@ export default function TasksPage() {
   const [togglingIds, setTogglingIds] = useState(() => new Set())
   const [toDelete, setToDelete] = useState(null)
   const [actionNotice, setActionNotice] = useState(null)
-  const openerRef = useRef(null)
+  const [headingFocusTick, setHeadingFocusTick] = useState(0)
   const headingRef = useRef(null)
 
   const fail = (err) =>
@@ -77,17 +77,14 @@ export default function TasksPage() {
     }
   }
 
-  const openDelete = (task) => {
-    openerRef.current = document.activeElement
-    setToDelete(task)
-  }
-  // Al cerrar (cancelar o confirmar) el foco vuelve a quien abrió el diálogo
-  const closeDelete = () => {
-    setToDelete(null)
-    const opener = openerRef.current
-    openerRef.current = null
-    if (opener?.isConnected) opener.focus()
-  }
+  const openDelete = (task) => setToDelete(task)
+  // Modal devuelve el foco a quien abrió el diálogo al cerrarse
+  const closeDelete = () => setToDelete(null)
+  // La tarea borrada (y su botón) desaparece: el foco pasa al encabezado de la lista.
+  // Va en un efecto del padre para ejecutarse después de que Modal restaure el foco
+  useEffect(() => {
+    if (headingFocusTick > 0) headingRef.current?.focus()
+  }, [headingFocusTick])
   const confirmDelete = async () => {
     const { id } = toDelete
     setActionNotice(null)
@@ -99,8 +96,7 @@ export default function TasksPage() {
       fail(err)
     }
     closeDelete()
-    // La tarea (y su botón) desaparece: el foco pasa al encabezado de la lista
-    if (deleted) headingRef.current?.focus()
+    if (deleted) setHeadingFocusTick((n) => n + 1)
   }
 
   // D9: el centinela solo pide mientras hay más páginas y no hay carga ni error en curso
