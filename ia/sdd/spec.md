@@ -75,7 +75,7 @@ Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
 - **FE-37 — Menú animado:** WHEN el menú de usuario se abre o se cierra, el panel shall aparecer y desaparecer con un fundido y una ligera escala desde la esquina del botón (~150 ms), y la flecha del botón gira 180° mientras está abierto.
 
 ### Diseño fijo (enmienda)
-- **FE-38 — Cabecera fija:** WHILE el usuario recorre sus tareas, el navbar (título y menú de usuario) y el bloque «Tus tareas» con el buscador y «Agregar tarea» shall quedarse fijos arriba; solo el listado de tareas se desplaza, con su propio scroll, que ocupa el alto restante de la ventana (también en móvil, con la barra del navegador visible). El scroll infinito, los avisos y los mensajes de carga siguen dentro del área desplazable.
+- **FE-38 — Cabecera fija:** WHILE el usuario recorre sus tareas, el navbar (título y menú de usuario) y el bloque «Tus tareas» con el buscador y «Agregar tarea» shall quedarse fijos arriba; solo el listado de tareas se desplaza, con su propio scroll, que ocupa el alto restante de la ventana (también en móvil, con la barra del navegador visible). El scroll infinito, los avisos de carga y reintento del listado y los mensajes de carga siguen dentro del área desplazable; el aviso de una acción (completar, eliminar) queda en la parte fija. El listado conserva un alto mínimo y se puede desplazar con el teclado (región «Lista de tareas» enfocable).
 
 ## 4. Requisitos no funcionales
 

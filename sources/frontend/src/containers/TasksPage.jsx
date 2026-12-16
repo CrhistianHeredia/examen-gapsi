@@ -235,7 +235,13 @@ export default function TasksPage() {
       )}
       </div>
       {/* D29: solo el listado se desplaza; el centinela vive dentro, así el observador respeta el recorte */}
-      <div data-testid="task-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6">
+      <div
+        data-testid="task-scroll"
+        role="region"
+        aria-label="Lista de tareas"
+        tabIndex={0}
+        className="min-h-32 flex-1 overflow-y-auto overscroll-contain pb-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-500"
+      >
         {body}
       </div>
       <TaskFormDialog

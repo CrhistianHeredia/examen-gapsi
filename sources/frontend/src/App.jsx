@@ -25,7 +25,7 @@ export default function App() {
     return <LoginScreen expired={auth.expired} error={auth.signInError} onSignIn={auth.signIn} />
   }
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-screen h-dvh flex-col">
       <Header />
       <TasksPage />
     </div>
