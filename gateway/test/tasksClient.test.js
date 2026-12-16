@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createTasksClient, UpstreamError } from '../src/clients/tasksClient.js';
+import { createTasksClient, UpstreamError, UpstreamServerError } from '../src/clients/tasksClient.js';
 import { ProblemError } from '../src/errors/problem.js';
 
 function response(status, body, contentType = 'application/json') {
@@ -78,5 +78,93 @@ describe('TasksClient (Adapter)', () => {
     const client = createTasksClient({ baseUrl: 'http://go:8081', fetch });
     const err = await client.listTasks({ authorization: 'Bearer t' }).catch((e) => e);
     expect(err).not.toBeInstanceOf(UpstreamError);
+  });
+});
+
+describe('TasksClient: timeout, 5xx e IAM (REQ-28, REQ-29, REQ-35)', () => {
+  /** fetch que no responde hasta que se aborta la petición. */
+  function hangingFetch() {
+    return vi.fn(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        }),
+    );
+  }
+
+  it('el servicio Go tarda 6 s → ProblemError 504 a los 5 s y se aborta la petición', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = hangingFetch();
+      const client = createTasksClient({ baseUrl: 'http://go:8081', fetch });
+      const result = client.listTasks({ authorization: 'Bearer t' }).catch((e) => e);
+
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(fetch.mock.calls[0][1].signal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+
+      const err = await result;
+      expect(err).toBeInstanceOf(ProblemError);
+      expect(err.status).toBe(504);
+      expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('un token IAM que no llega en 5 s → ProblemError 504 sin llamar al servicio Go', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = vi.fn();
+      const idToken = vi.fn(() => new Promise(() => {}));
+      const client = createTasksClient({ baseUrl: 'https://task-service.run.app', fetch, idToken });
+      const result = client.listTasks({ authorization: 'Bearer t' }).catch((e) => e);
+
+      await vi.advanceTimersByTimeAsync(5000);
+
+      const err = await result;
+      expect(err).toBeInstanceOf(ProblemError);
+      expect(err.status).toBe(504);
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('un error de red que no es timeout no se convierte en 504', async () => {
+    const fetch = vi.fn(async () => {
+      throw new TypeError('fetch failed');
+    });
+    const client = createTasksClient({ baseUrl: 'http://go:8081', fetch });
+    const err = await client.listTasks({ authorization: 'Bearer t' }).catch((e) => e);
+    expect(err).toBeInstanceOf(TypeError);
+  });
+
+  it('un 5xx es UpstreamServerError con el status y sin el cuerpo interno', async () => {
+    const fetch = vi.fn(async () => response(503, 'detalle interno: pool agotado', 'text/plain'));
+    const client = createTasksClient({ baseUrl: 'http://go:8081', fetch });
+    const err = await client.listTasks({ authorization: 'Bearer t' }).catch((e) => e);
+    expect(err).toBeInstanceOf(UpstreamServerError);
+    expect(err.status).toBe(503);
+    expect(err.message).not.toContain('pool');
+  });
+
+  it('con proveedor IAM envía X-Serverless-Authorization y conserva Authorization', async () => {
+    const fetch = vi.fn(async () => response(200, '{"items":[],"nextCursor":null}'));
+    const idToken = vi.fn(async () => 'google-id-token');
+    const client = createTasksClient({ baseUrl: 'https://task-service.run.app', fetch, idToken });
+
+    await client.listTasks({ authorization: 'Bearer firebase-token' });
+
+    const { headers } = fetch.mock.calls[0][1];
+    expect(headers['x-serverless-authorization']).toBe('Bearer google-id-token');
+    expect(headers.authorization).toBe('Bearer firebase-token');
+  });
+
+  it('sin proveedor IAM (local) no envía X-Serverless-Authorization', async () => {
+    const fetch = vi.fn(async () => response(200, '{"items":[],"nextCursor":null}'));
+    const client = createTasksClient({ baseUrl: 'http://localhost:8081', fetch });
+    await client.listTasks({ authorization: 'Bearer t' });
+    expect(fetch.mock.calls[0][1].headers).not.toHaveProperty('x-serverless-authorization');
   });
 });

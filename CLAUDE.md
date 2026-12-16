@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Task manager evaluado contra una lista de requisitos con pesos (ver `docs/PLAN.md`: decisiones, arquitectura, fases y tareas). Responder al usuario en español.
 
-Estado actual: Fase 2 en curso (back-end con BMad). Historias 1 "Crear y listar mis tareas", 2 "Completar y eliminar mis tareas" y 3 "Buscar mis tareas por palabra" implementadas: gateway (`GET /me`, `GET/POST /tasks` con `q`, `PATCH/DELETE /tasks/{taskId}`), servicio Go (las mismas rutas de tareas, `searchTokens` y filtro `array-contains`), reglas e índice compuesto de Firestore y scripts de `db/scripts/`. Pendiente: historia 4 (rate limit/IAM/despliegue). Aún no hay front-end; **actualizar la sección "Comandos" cuando se creen paquetes nuevos**.
+Estado actual: Fase 2 en curso (back-end con BMad). Historias 1–3 implementadas (crear/listar, completar/eliminar, búsqueda `q`): gateway (`GET /me`, `GET/POST /tasks`, `PATCH/DELETE /tasks/{taskId}`), servicio Go y reglas de Firestore. Historia 4 "Uso protegido y desplegado" implementada en código (rate limit por IP y por uid, CORS, gzip, timeout 5 s → `504`, 5xx → `500`, token IAM, Dockerfiles y scripts en `infra/`); el despliegue real lo ejecuta el usuario/orquestación con `infra/deploy.sh` tras confirmación, y la operación con token, la escritura 31 → `429` en Cloud Run y el p95 (`infra/loadtest.mjs`) quedan para la Fase 4. Aún no hay front-end; **actualizar la sección "Comandos" cuando se creen paquetes nuevos**.
 
 ## Arquitectura
 
@@ -69,7 +69,9 @@ Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, S
   - Vet + tests unitarios: `cd services/tasks && go vet ./... && go test ./...` (la integración con Firestore se omite sin `FIRESTORE_EMULATOR_HOST`).
   - Con integración: `firebase emulators:exec --only firestore --project demo-task-manager "cd services/tasks && go test ./..."`.
   - Compilar / ejecutar: `cd services/tasks && go build -o bin/server ./cmd/server`; variables `PORT` (8081), `GOOGLE_CLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`.
-- Gateway (`gateway`, Node ESM): `cd gateway && npm install`, tests `npx vitest run`, arranque `npm start`; variables `PORT` (8080), `TASKS_SERVICE_URL` (http://localhost:8081), `GOOGLE_CLOUD_PROJECT`, `FIREBASE_AUTH_EMULATOR_HOST`. Carga `api/openapi.yaml` con ruta relativa al repo.
+- Gateway (`gateway`, Node ESM): `cd gateway && npm install`, tests `npx vitest run`, arranque `npm start`; variables `PORT` (8080), `TASKS_SERVICE_URL` (http://localhost:8081; con `https://` envía el token IAM en `X-Serverless-Authorization`), `CORS_ORIGIN` (lista separada por comas; por defecto `http://localhost:5173`), `GOOGLE_CLOUD_PROJECT`, `FIREBASE_AUTH_EMULATOR_HOST`. Carga `api/openapi.yaml` con ruta relativa al repo. Límites (AD-10) en `gateway/src/middlewares/rateLimit.js`; `createApp` acepta `limits` y `corsOrigins` para los tests.
+- Imágenes Docker: `docker build -f gateway/Dockerfile .` (contexto = raíz, `.dockerignore` en la raíz) y `docker build -f services/tasks/Dockerfile services/tasks`.
+- Despliegue (`infra/`, ver `infra/README.md`; destino fijo `gipsatest-cb903`/`us-central1`): `infra/deploy.sh [--dry-run] [--skip-firestore]` (variables `MIN_INSTANCES`=1, `MAX_INSTANCES`=3, `CORS_ORIGIN`), bajar a 0 con `MIN_INSTANCES=0 infra/deploy.sh --scale-only`; verificación sin token `infra/verify.sh` (contra local: `GATEWAY_URL=http://localhost:8080 infra/verify.sh --skip-iam`); carga `TOKEN=<id token> [GATEWAY_URL=…] [N=100] node infra/loadtest.mjs`. Requieren `gcloud`, Docker y `firebase login`; nunca desplegar sin confirmación explícita del usuario.
 - Reglas de Firestore (`db/firestore.rules`): `cd db && npm install && npm test` (levanta el emulador con `emulators:exec`; con el emulador ya corriendo: `npm run test:running-emulator`).
 - Scripts de datos (`db/scripts/`). Sin `--project` trabajan sobre el emulador de Firestore ya corriendo (`FIRESTORE_EMULATOR_HOST` o `127.0.0.1:8085`, proyecto `demo-task-manager`); con `--project <id>` van al proyecto real sin emulador. **Tocar el proyecto real exige `--project <id>` explícito**. Requisitos: `structure.sh` usa Node y curl (emulador) o Firebase CLI (`--project`); `seed.sh` y `cleanup.sh` usan Go:
   - Estructura: `db/scripts/structure.sh` carga `db/firestore.rules` en el emulador (el emulador no usa índices); `db/scripts/structure.sh --project <id>` despliega reglas e índices (`db/firestore.indexes.json`, referenciado en `firebase.json`).
@@ -79,4 +81,4 @@ Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, S
 - Logs: gateway (`gateway/src/logger.js`) y Go (`internal/logging`) escriben `severity` y `message` para Cloud Logging.
 - Patrones marcados: `grep -rn "// PATTERN:" gateway/src services/tasks`.
 
-_Pendiente: comandos del front-end y de despliegue (historia 4)._
+_Pendiente: comandos del front-end._

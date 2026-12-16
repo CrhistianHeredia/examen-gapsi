@@ -1,0 +1,3 @@
+bin/
+.gitkeep
+**/*_test.go

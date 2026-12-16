@@ -1,5 +1,5 @@
 import { ProblemError, sendProblem } from './problem.js';
-import { UpstreamError } from '../clients/tasksClient.js';
+import { UpstreamError, UpstreamServerError } from '../clients/tasksClient.js';
 
 /** Traduce un item de express-openapi-validator a {field, message}. */
 function toFieldError(item) {
@@ -16,6 +16,8 @@ function toFieldError(item) {
  * Último eslabón de la cadena: todo error termina en Problem Details.
  * - 4xx del servicio Go: se reenvían sin cambios (AD-7).
  * - Errores de validación del contrato: 400 con errors[{field, message}].
+ * - 5xx del servicio Go: 500 genérico; se registra el status interno.
+ * - 429 (límites) y 504 (timeout) llegan como ProblemError.
  * - Cualquier otro: 500 genérico, sin exponer el detalle interno.
  */
 export function createErrorHandler({ logger }) {
@@ -27,6 +29,12 @@ export function createErrorHandler({ logger }) {
       res.status(err.status);
       if (err.contentType) res.type(err.contentType);
       res.send(err.body);
+      return;
+    }
+
+    if (err instanceof UpstreamServerError) {
+      logger.error({ upstream_status: err.status, route: instance }, 'el servicio de tareas falló');
+      sendProblem(res, 500, { detail: 'Error inesperado', instance });
       return;
     }
 

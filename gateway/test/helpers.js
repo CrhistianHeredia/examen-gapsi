@@ -4,13 +4,18 @@ import { createApp } from '../src/app.js';
 import { createLogger } from '../src/logger.js';
 
 export const TOKEN = 'token-valido';
+/** Token de un segundo usuario (u2). */
+export const TOKEN_2 = 'token-valido-2';
 
 /** Verificador falso: solo acepta TOKEN. */
 export function fakeVerifier() {
   return {
     verifyIdToken: vi.fn(async (token) => {
-      if (token !== TOKEN) throw new Error('invalid');
-      return { uid: 'u1', name: 'Ana Pérez', email: 'ana@example.com', picture: 'https://example.com/a.png' };
+      if (token === TOKEN) {
+        return { uid: 'u1', name: 'Ana Pérez', email: 'ana@example.com', picture: 'https://example.com/a.png' };
+      }
+      if (token === TOKEN_2) return { uid: 'u2', name: 'Otro', email: 'otro@example.com' };
+      throw new Error('invalid');
     }),
   };
 }
@@ -32,10 +37,11 @@ export function memoryLogger() {
   return { logger: createLogger(stream), lines };
 }
 
-export function setup() {
+/** @param {{ corsOrigins?: string[], limits?: object, tasksClient?: object }} [opts] */
+export function setup(opts = {}) {
   const verifier = fakeVerifier();
-  const tasksClient = fakeTasksClient();
+  const tasksClient = opts.tasksClient ?? fakeTasksClient();
   const { logger, lines } = memoryLogger();
-  const app = createApp({ verifier, tasksClient, logger });
+  const app = createApp({ verifier, tasksClient, logger, corsOrigins: opts.corsOrigins, limits: opts.limits });
   return { app, verifier, tasksClient, lines };
 }
