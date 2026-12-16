@@ -11,8 +11,11 @@ export function useCreateTask() {
     mutationFn: (input) => tasksRepository.createTask(input),
     onSuccess: async (task) => {
       // Una página en vuelo pisaría el cambio al llegar (TanStack toma las páginas al empezar):
-      // se cancela y la carga automática (D24) la vuelve a pedir
-      await queryClient.cancelQueries({ queryKey: taskKeys.list('') })
+      // se cancela y la carga automática (D24) la vuelve a pedir. Sin datos aún (carga inicial)
+      // no se cancela: revertiría a «pending» sin reintento y la petición ya traerá la tarea
+      if (queryClient.getQueryData(taskKeys.list('')) !== undefined) {
+        await queryClient.cancelQueries({ queryKey: taskKeys.list('') })
+      }
       // D3/D25: la nueva tarea va arriba de la lista completa (única caché); el filtro se recalcula solo
       queryClient.setQueryData(taskKeys.list(''), (data) => prependTask(data, task))
     },

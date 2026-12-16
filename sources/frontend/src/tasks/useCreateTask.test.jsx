@@ -72,4 +72,18 @@ describe('crear tarea', () => {
     expect(queryClient.getQueryData(['tasks', '']).pages[0].items[0]).toEqual(created)
     expect(list).toHaveBeenCalledTimes(1)
   })
+
+  it('crear durante la carga inicial no cancela la primera petición', async () => {
+    let resolveList
+    const list = vi.fn().mockReturnValue(new Promise((r) => (resolveList = r)))
+    const createTask = vi.fn().mockResolvedValue(created)
+    renderWithProviders(<TasksPage />, { repository: { listTasks: list, createTask } })
+    await fill()
+    await waitFor(() => expect(createTask).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    resolveList({ items: [created, old], nextCursor: null })
+    expect(await screen.findByText('Nueva')).toBeInTheDocument()
+    expect(screen.queryByText('Cargando…')).not.toBeInTheDocument()
+    expect(list).toHaveBeenCalledTimes(1)
+  })
 })
