@@ -75,7 +75,16 @@ if [ "$SKIP_FIRESTORE" = 0 ]; then
 fi
 
 step "Imágenes → Artifact Registry ($REGISTRY)"
-run gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+# Login con un access token de corta duración en una configuración de Docker
+# temporal: no depende de docker-credential-gcloud en el PATH ni toca
+# ~/.docker/config.json.
+if [ "$DRY_RUN" = 0 ]; then
+  DOCKER_CONFIG="$(mktemp -d)"; export DOCKER_CONFIG
+  trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+  gcloud auth print-access-token | docker login -u oauth2accesstoken --password-stdin "https://${REGION}-docker.pkg.dev" >/dev/null
+else
+  echo "+ gcloud auth print-access-token | docker login -u oauth2accesstoken --password-stdin https://${REGION}-docker.pkg.dev  (DOCKER_CONFIG temporal)" >&2
+fi
 run docker build --platform linux/amd64 -t "$TASKS_IMAGE" -f "$REPO_ROOT/services/tasks/Dockerfile" "$REPO_ROOT/services/tasks"
 run docker build --platform linux/amd64 -t "$GATEWAY_IMAGE" -f "$REPO_ROOT/gateway/Dockerfile" "$REPO_ROOT"
 run docker push "$TASKS_IMAGE"
