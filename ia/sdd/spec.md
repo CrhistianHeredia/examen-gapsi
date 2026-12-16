@@ -74,6 +74,9 @@ Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
 - **FE-36 — Check animado:** WHEN el usuario marca o desmarca una tarea, la casilla shall dar un pequeño «pulso» y el tachado del título se dibuja o se retira (~300 ms); el texto pasa a gris con una transición.
 - **FE-37 — Menú animado:** WHEN el menú de usuario se abre o se cierra, el panel shall aparecer y desaparecer con un fundido y una ligera escala desde la esquina del botón (~150 ms), y la flecha del botón gira 180° mientras está abierto.
 
+### Diseño fijo (enmienda)
+- **FE-38 — Cabecera fija:** WHILE el usuario recorre sus tareas, el navbar (título y menú de usuario) y el bloque «Tus tareas» con el buscador y «Agregar tarea» shall quedarse fijos arriba; solo el listado de tareas se desplaza, con su propio scroll, que ocupa el alto restante de la ventana (también en móvil, con la barra del navegador visible). El scroll infinito, los avisos y los mensajes de carga siguen dentro del área desplazable.
+
 ## 4. Requisitos no funcionales
 
 - **NF-01 — Stack:** React + Vite + Tailwind + FontAwesome; Firebase Auth (proveedor Google) en el cliente; despliegue en Firebase Hosting.
@@ -154,6 +157,7 @@ Confirmación: «¿Eliminar "Preparar demo"?  [Cancelar] [Eliminar]».
 | A28 | Cargar la lista, paginar o filtrar; crear una tarea | Las tarjetas aparecen con fade-in; la recién creada además se desliza desde arriba | 35 |
 | A29 | Marcar y desmarcar | El tachado se dibuja y se retira; el estado completado se refleja igual que antes | 12, 36 |
 | A30 | Abrir y cerrar el menú de usuario | Fundido y escala; la flecha gira; con movimiento reducido no hay animación | 37, NF-11 |
+| A31 | Desplazar una lista de 25 tareas | El navbar, el buscador y «Agregar tarea» no se mueven; al final del listado se cargan las 5 restantes | 38, 08 |
 
 ## 7. Dependencias del back-end (resueltas con el contrato 0.4.0)
 

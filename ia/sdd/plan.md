@@ -174,7 +174,14 @@ Sin librerías nuevas: CSS con Tailwind 4 (`@theme` para `--animate-*` y `@keyfr
 - **D27 — Tachado:** el título deja la clase `line-through` y usa un subrayado-tachado dibujado con `background-image: linear-gradient(currentColor, currentColor)` en `background-position: 0 55%`, `background-repeat: no-repeat`, `box-decoration-break: clone` sobre un `<span>` en línea, con `background-size` de `0% 2px` a `100% 2px` (`transition: background-size 300ms ease-out, color 300ms`). Clase utilitaria `task-strike` en `index.css`; el estado se expresa con `data-completed="true"` (los tests comprueban ese atributo en vez de `line-through`). La casilla añade `motion-safe:animate-check-pop` al cambiar (keyframes `check-pop`: escala 1 → 1.2 → 1, 200 ms).
 - **D28 — Menú:** el panel queda siempre montado mientras se anima: abrir/cerrar alterna `opacity-0 scale-95 pointer-events-none invisible` ↔ `opacity-100 scale-100 visible` con `transition duration-150 ease-out origin-top-right` (al cerrar `ease-in`); para lectores y tests, cerrado lleva `hidden`-equivalente (`invisible` + `aria-hidden`), y el item no es enfocable. La flecha usa `transition-transform` y `rotate-180` cuando `aria-expanded`. Con `motion-reduce:transition-none`.
 
-## 13. Fuera de este plan
+## 13. Enmienda de diseño fijo (FE-38)
+
+- **D29 — Layout de altura completa:** con sesión, `App` envuelve `Header` y `TasksPage` en `div.flex.h-dvh.flex-col` (`dvh` para que la barra del navegador móvil no tape el final). `Header` es `shrink-0`. `TasksPage` (`main`) pasa a `flex min-h-0 flex-1 flex-col`: el bloque superior (h1, fila buscador + botón y los avisos de acción) es `shrink-0`, y el listado va en un `div` con `min-h-0 flex-1 overflow-y-auto` (con `overscroll-contain`) que contiene `body` (lista, cargando, errores, estado vacío y centinela). El ancho sigue siendo `max-w-3xl` centrado; la barra de scroll del listado queda dentro de esa columna.
+- **D30 — Scroll infinito:** `useInfiniteScroll` no cambia de API: con `root` nulo el `IntersectionObserver` ya tiene en cuenta el recorte del contenedor desplazable. Se añade un test que comprueba que el centinela está dentro del contenedor de scroll (`data-testid="task-scroll"`).
+- **D31 — Foco:** enfocar el h1 tras borrar (y el botón tras crear) no desplaza la página, porque ambos están en la parte fija; el contenedor del listado conserva su posición de scroll al crear, completar o borrar.
+
+## 14. Fuera de este plan
+
 
 
 

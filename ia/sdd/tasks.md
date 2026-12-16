@@ -427,6 +427,27 @@ it('las clases de animación van con motion-safe: (o motion-reduce:transition-no
 - [ ] **Step 5: Commit** `feat(frontend): animaciones de alta, check y menú de usuario`.
 - [ ] **Step 6:** revisión visual en el navegador (y con «reducir movimiento» del sistema activado).
 
+### Task 17: Navbar y buscador fijos, solo el listado se desplaza
+
+Enmienda de diseño fijo (plan §13, D29–D31; spec FE-38; A31).
+
+**Files:**
+- Modify: `sources/frontend/src/App.jsx`, `sources/frontend/src/components/Header.jsx`, `sources/frontend/src/containers/TasksPage.jsx`
+- Test: `sources/frontend/src/App.test.jsx`, `sources/frontend/src/containers/TasksPage.list.test.jsx`
+
+- [ ] **Step 1: Tests que fallan**
+
+```js
+it('con sesión, el layout es una columna de alto completo: header fijo y main flexible')         // FE-38
+it('el listado, los avisos de carga y el centinela están dentro de [data-testid=task-scroll] con overflow-y-auto') // D29, D30
+it('el h1, el buscador y «Agregar tarea» están fuera del contenedor desplazable')               // FE-38
+it('el scroll infinito sigue cargando la página 2 al ver el centinela')                        // FE-08, A31
+```
+
+- [ ] **Step 2:** FAIL → **Step 3:** implementar D29–D31 → **Step 4:** PASS de toda la suite y `npm run build`.
+- [ ] **Step 5: Commit** `feat(frontend): navbar y buscador fijos con scroll solo en el listado`.
+- [ ] **Step 6:** revisión en el navegador a 360 px y en escritorio con 25 tareas.
+
 ## Cobertura del spec
 
 | FE / NF | Tarea |
@@ -448,6 +469,7 @@ it('las clases de animación van con motion-safe: (o motion-reduce:transition-no
 | NF-10 | T12 |
 | FE-22…27 (enmienda de búsqueda) | T15 |
 | FE-35…37, NF-11 (y FE-12 animado) | T16 |
+| FE-38 | T17 |
 
 ## Verificación manual de punta a punta
 
