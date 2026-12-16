@@ -27,6 +27,9 @@ func TestDecodeCursorInvalid(t *testing.T) {
 		"sin fecha":  enc([]byte(`{"id":"x"}`)),
 		"fecha mala": enc([]byte(`{"createdAt":"ayer","id":"x"}`)),
 		"base64 std": "eyJpZCI6IngifQ==",
+		"id con /":   enc([]byte(`{"createdAt":"2026-12-16T15:04:05Z","id":"a/b"}`)),
+		"id ..":      enc([]byte(`{"createdAt":"2026-12-16T15:04:05Z","id":".."}`)),
+		"id __x__":   enc([]byte(`{"createdAt":"2026-12-16T15:04:05Z","id":"__name__"}`)),
 	}
 	for name, in := range cases {
 		t.Run(name, func(t *testing.T) {

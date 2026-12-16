@@ -1,7 +1,7 @@
 import { Writable } from 'node:stream';
-import pino from 'pino';
 import { vi } from 'vitest';
 import { createApp } from '../src/app.js';
+import { createLogger } from '../src/logger.js';
 
 export const TOKEN = 'token-valido';
 
@@ -29,7 +29,7 @@ export function memoryLogger() {
       cb();
     },
   });
-  return { logger: pino({ base: undefined }, stream), lines };
+  return { logger: createLogger(stream), lines };
 }
 
 export function setup() {

@@ -70,7 +70,8 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	dec.DisallowUnknownFields()
 	var body createBody
-	if err := dec.Decode(&body); err != nil {
+	if err := dec.Decode(&body); err != nil || dec.Decode(&struct{}{}) != io.EOF {
+		// El segundo Decode exige que no haya nada después del objeto JSON.
 		writeProblem(w, r, http.StatusBadRequest, "El cuerpo no es un JSON válido para una tarea", nil)
 		return
 	}
@@ -110,9 +111,15 @@ func (h *Handler) logRequests(next http.Handler) http.Handler {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
+		// r.Pattern lo fija el ServeMux ("GET /tasks"); con la ruta del patrón y
+		// no la URL, /tasks/{id} cuenta como una sola ruta en las métricas.
+		route := r.Pattern
+		if route == "" {
+			route = "sin ruta"
+		}
 		h.logger.InfoContext(r.Context(), "request",
 			"method", r.Method,
-			"route", r.URL.Path,
+			"route", route,
 			"status", rec.status,
 			"latency_ms", float64(time.Since(start).Microseconds())/1000,
 			"trace", r.Header.Get("X-Cloud-Trace-Context"),

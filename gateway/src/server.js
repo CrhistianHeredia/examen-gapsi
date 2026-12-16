@@ -1,12 +1,12 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import pino from 'pino';
 import { createApp } from './app.js';
 import { createTasksClient } from './clients/tasksClient.js';
+import { createLogger } from './logger.js';
 
 // Clientes creados una sola vez por instancia (AD-11). firebase-admin respeta
 // FIREBASE_AUTH_EMULATOR_HOST en local.
-const logger = pino({ base: undefined, messageKey: 'message' });
+const logger = createLogger();
 const projectId = process.env.GOOGLE_CLOUD_PROJECT;
 const firebaseApp = initializeApp(projectId ? { projectId } : undefined);
 const auth = getAuth(firebaseApp);

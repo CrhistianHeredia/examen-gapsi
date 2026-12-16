@@ -70,7 +70,9 @@ Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, S
   - Con integración: `firebase emulators:exec --only firestore --project demo-task-manager "cd services/tasks && go test ./..."`.
   - Compilar / ejecutar: `cd services/tasks && go build -o bin/server ./cmd/server`; variables `PORT` (8081), `GOOGLE_CLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`.
 - Gateway (`gateway`, Node ESM): `cd gateway && npm install`, tests `npx vitest run`, arranque `npm start`; variables `PORT` (8080), `TASKS_SERVICE_URL` (http://localhost:8081), `GOOGLE_CLOUD_PROJECT`, `FIREBASE_AUTH_EMULATOR_HOST`. Carga `api/openapi.yaml` con ruta relativa al repo.
-- Reglas de Firestore (`db/firestore.rules`): `cd db && npm install`, luego `firebase emulators:exec --only firestore --project demo-task-manager "cd db && npx vitest run"`.
+- Reglas de Firestore (`db/firestore.rules`): `cd db && npm install && npm test` (levanta el emulador con `emulators:exec`; con el emulador ya corriendo: `npm run test:running-emulator`).
+- CI: `.github/workflows/ci.yml` (GitHub Actions) corre el lint del contrato, `vitest` del gateway, `go vet` + `go test` con el emulador de Firestore y las reglas de `db/`. Con `CI=true`, los tests de integración de Go fallan si falta `FIRESTORE_EMULATOR_HOST`.
+- Logs: gateway (`gateway/src/logger.js`) y Go (`internal/logging`) escriben `severity` y `message` para Cloud Logging.
 - Patrones marcados: `grep -rn "// PATTERN:" gateway/src services/tasks`.
 
 _Pendiente: comandos del front-end y de despliegue (historia 4)._

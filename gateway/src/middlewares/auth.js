@@ -7,14 +7,15 @@ import { ProblemError } from '../errors/problem.js';
  */
 export function createAuth(verifier) {
   return async (req, _res, next) => {
-    const header = req.get('authorization') ?? '';
-    const [scheme, token] = header.split(' ');
-    if (scheme?.toLowerCase() !== 'bearer' || !token?.trim()) {
+    // Exactamente "Bearer <token>", sin espacios dentro del token: la misma
+    // regla que aplica el servicio Go, para que ambas capas acepten lo mismo.
+    const match = /^bearer +(\S+)\s*$/i.exec(req.get('authorization') ?? '');
+    if (!match) {
       next(new ProblemError(401, 'Falta el token Bearer'));
       return;
     }
     try {
-      const claims = await verifier.verifyIdToken(token.trim());
+      const claims = await verifier.verifyIdToken(match[1]);
       if (!claims?.uid) throw new Error('token sin uid');
       req.user = claims;
       next();

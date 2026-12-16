@@ -130,3 +130,49 @@ Iteración 0 — lente `quick`.
 
 **Manual checks (if no CLI):**
 - Emuladores + ambos servicios: crear con curl y token del emulador de Auth, verla primera en `GET /tasks`, y `401` sin token.
+
+## Code Review
+
+### 2026-12-16
+
+**Code review complete.** 0 `decision-needed`, 12 `patch`, 2 `defer`, 22 rejected. Lentes: blind-hunter, edge-case-hunter, verification-gap, intent-alignment (ninguno falló).
+
+- [x] [Review][Defer] `?q=` devuelve la lista sin filtrar [services/tasks/internal/http/handlers.go:44] — deferred: decisión del usuario (2026-12-16): se resuelve en la historia 3, que implementa la búsqueda; nota añadida a su ticket.
+- [x] [Review][Patch] CI con GitHub Actions que corre `go test` con el emulador de Firestore, `vitest` del gateway y las reglas de `db/`, para que la integración con Firestore no se salte (decisión del usuario 2026-12-16) [.github/workflows/ci.yml]
+- [x] [Review][Patch] Test de empate de `createdAt` (desempate por ID) con reloj fijo, en memoria y con emulador [services/tasks/internal/task/service_test.go:72]
+- [x] [Review][Patch] La prueba con emulador no comprueba la respuesta de `Create` (id no vacío, `createdAt` UTC) [services/tasks/internal/store/firestore_test.go:34]
+- [x] [Review][Patch] `/me` sin test de claims parciales (`{uid}` → `name:""`, `email:""`, sin `picture`) [gateway/test/auth.test.js]
+- [x] [Review][Patch] Cursor con `id` que contiene `/` llega a Firestore y responde 500 en vez de 400 [services/tasks/internal/task/cursor.go:254]
+- [x] [Review][Patch] Parseo de `Bearer` distinto en gateway (`split(' ')`) y Go (`strings.Cut`) [gateway/src/middlewares/auth.js:157]
+- [x] [Review][Patch] Go acepta datos después del JSON del body [services/tasks/internal/http/handlers.go:73]
+- [x] [Review][Patch] Log de Go usa `r.URL.Path` en vez de `r.Pattern` (cardinalidad con `/tasks/{id}`) [services/tasks/internal/http/handlers.go:115]
+- [x] [Review][Patch] `http.Server` sin `ReadTimeout`/`WriteTimeout`/`IdleTimeout` [services/tasks/cmd/server/main.go:426]
+- [x] [Review][Patch] `npm test` de `db/` falla sin emulador; debe usar `emulators:exec` [db/package.json:7]
+- [x] [Review][Patch] Logs sin campo `severity` para Cloud Logging (pino y slog) [gateway/src/server.js:251]
+- [x] [Review][Patch] Sin test del gateway para `{title:"   "}` (pattern `\S` del contrato) [gateway/test/tasks.test.js]
+- [x] [Review][Defer] README sin la lista de patrones `// PATTERN:` [README.md] — deferred: requisito de cierre del proyecto; se lista al terminar el back-end.
+
+#### Rejected
+
+- Token de Firebase en `Authorization` choca con IAM — false: AD-2 manda el token IAM en `X-Serverless-Authorization`.
+- 4xx no-Problem (IAM/HTML) reenviado tal cual — fuera de alcance (historia 4, REQ-29/35); el 404/405 del mux de Go es inalcanzable vía gateway.
+- Sin CORS / preflight `OPTIONS` → 401 — fuera de alcance (REQ-37, historia 4). Nota: montar CORS antes de `createAuth`.
+- `fetch` sin timeout — fuera de alcance (REQ-28, historia 4).
+- `searchTokens` no se guardan — false: historia 3 (REQ-21).
+- Falta `firestore.indexes` — false: historia 3.
+- Go MaxBytes → 400 en vez de 413 — low, rara vez visible: el gateway corta a 64 kB antes.
+- Aserción `got["id"] == ""` débil — false: `got["id"].(string)` en la línea 93 hace fallar el test si falta.
+- Lista genérica de tests faltantes — low, no específica; los casos concretos quedaron como patches.
+- Health route, default de `TASKS_SERVICE_URL`, SIGTERM, Dockerfile — fuera de alcance (despliegue, historia 4).
+- Respuesta 2xx vacía → TypeError — false: Go siempre responde JSON en 200/201.
+- `headersSent` en el manejador de errores — false: las rutas solo fallan antes de `res.json`.
+- `uid` con `/` → pánico — false: solo Google Sign-In, uids alfanuméricos.
+- Sin `recover` de pánicos — false: no hay pánico alcanzable.
+- `FIRESTORE_EMULATOR_HOST` IPv6 — low, rara vez visible.
+- El logger registra `x-cloud-trace-context` — low: el trace no es un secreto.
+- Ninguna prueba compone gateway + Go — false: el plan define `Verify` como paso manual.
+- Expiración real del token sin probar — low; requiere el emulador de Auth.
+- REQ-07 vía gateway con Go real — low; cubierto por el test de AD-7 y `go test`.
+- Respuestas sin validar contra el contrato — low; el fix añade complejidad.
+- Evidencia BMad faltante — false: esta revisión la produce.
+- Tests faltantes de `createTask` 4xx/5xx, 413, JSON no válido — low, incluidos en la lista genérica.

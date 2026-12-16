@@ -3,6 +3,7 @@ package task
 import (
 	"encoding/base64"
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -39,7 +40,7 @@ func DecodeCursor(s string) (*Cursor, error) {
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return nil, bad
 	}
-	if c.CreatedAt == "" || c.ID == "" {
+	if c.CreatedAt == "" || !validDocID(c.ID) {
 		return nil, bad
 	}
 	ts, err := time.Parse(time.RFC3339Nano, c.CreatedAt)
@@ -47,4 +48,14 @@ func DecodeCursor(s string) (*Cursor, error) {
 		return nil, bad
 	}
 	return &Cursor{CreatedAt: ts.UTC(), ID: c.ID}, nil
+}
+
+// validDocID rechaza IDs que Firestore no acepta como ID de documento (con "/",
+// "." o "..", de la forma __x__, o de más de 1500 bytes). Así un cursor
+// manipulado da 400 en vez de un error del SDK (500).
+func validDocID(id string) bool {
+	if id == "" || id == "." || id == ".." || len(id) > 1500 || strings.Contains(id, "/") {
+		return false
+	}
+	return !(len(id) >= 4 && strings.HasPrefix(id, "__") && strings.HasSuffix(id, "__"))
 }

@@ -33,6 +33,7 @@ describe('validación del contrato (REQ-08)', () => {
     ['sin title', {}, 'title'],
     ['campo extra', { title: 'x', uid: 'otro' }, 'uid'],
     ['title demasiado largo', { title: 'a'.repeat(121) }, 'title'],
+    ['title solo con espacios', { title: '   ' }, 'title'],
   ])('%s → 400 con errors[{field,message}]', async (_name, body, field) => {
     const { app, tasksClient } = setup();
     const res = await request(app).post('/tasks').set(auth).send(body);

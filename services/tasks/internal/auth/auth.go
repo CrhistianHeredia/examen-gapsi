@@ -55,7 +55,9 @@ func Middleware(v Verifier, unauthorized func(w http.ResponseWriter, r *http.Req
 			h := r.Header.Get("Authorization")
 			scheme, token, ok := strings.Cut(h, " ")
 			token = strings.TrimSpace(token)
-			if !ok || !strings.EqualFold(scheme, "Bearer") || token == "" {
+			// Exactamente "Bearer <token>": igual que el gateway, un token con
+			// espacios internos se rechaza antes de verificarlo.
+			if !ok || !strings.EqualFold(scheme, "Bearer") || token == "" || strings.ContainsAny(token, " \t") {
 				unauthorized(w, r, "Falta el token Bearer")
 				return
 			}

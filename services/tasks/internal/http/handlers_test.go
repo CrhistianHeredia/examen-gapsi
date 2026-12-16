@@ -1,9 +1,11 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -67,12 +69,30 @@ func TestUnauthorized(t *testing.T) {
 			t.Fatalf("token %q: %d %s", tok, rec.Code, rec.Body)
 		}
 	}
-	req := httptest.NewRequest("POST", "/tasks", strings.NewReader(`{"title":"x"}`))
-	req.Header.Set("Authorization", "Basic token-u1")
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	if rec.Code != 401 {
-		t.Fatalf("esquema Basic: %d", rec.Code)
+	for _, header := range []string{"Basic token-u1", "Bearer token-u1 extra"} {
+		req := httptest.NewRequest("POST", "/tasks", strings.NewReader(`{"title":"x"}`))
+		req.Header.Set("Authorization", header)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != 401 {
+			t.Fatalf("%q: %d", header, rec.Code)
+		}
+	}
+}
+
+func TestRequestLogUsesPattern(t *testing.T) {
+	var buf bytes.Buffer
+	h := httpapi.New(task.NewService(store.NewMemory(), nil), fakeVerifier{}, slog.New(slog.NewJSONHandler(&buf, nil)))
+	do(t, h, "GET", "/tasks?limit=5", "token-u1", "")
+	var line map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &line); err != nil {
+		t.Fatal(err)
+	}
+	if line["route"] != "GET /tasks" || line["status"] != float64(200) {
+		t.Fatalf("línea de log = %v", line)
+	}
+	if strings.Contains(buf.String(), "token-u1") {
+		t.Fatal("el log no debe contener el token")
 	}
 }
 
@@ -128,6 +148,7 @@ func TestBadRequests(t *testing.T) {
 		{"sin título", "POST", "/tasks", `{}`, "title"},
 		{"campo extra", "POST", "/tasks", `{"title":"x","uid":"otro"}`, ""},
 		{"json roto", "POST", "/tasks", `{`, ""},
+		{"datos tras el json", "POST", "/tasks", `{"title":"x"} basura`, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

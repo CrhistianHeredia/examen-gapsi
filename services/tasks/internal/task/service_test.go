@@ -138,3 +138,40 @@ func TestListEmptyAndIsolation(t *testing.T) {
 		t.Fatalf("B ve %+v (%v)", p, err)
 	}
 }
+
+// Tareas con el mismo createdAt: el desempate por ID evita repetir o perder
+// tareas en el borde de la página (INV-4, REQ-05).
+func TestListPaginationSameCreatedAt(t *testing.T) {
+	fixed := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+	svc := task.NewService(store.NewMemory(), func() time.Time { return fixed })
+	ctx := context.Background()
+	for i := 0; i < 25; i++ {
+		if _, err := svc.Create(ctx, "u1", task.CreateInput{Title: "t"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seen := map[string]bool{}
+	in := task.ListInput{}
+	for pages := 0; ; pages++ {
+		if pages > 3 {
+			t.Fatal("demasiadas páginas")
+		}
+		p, err := svc.List(ctx, "u1", in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range p.Items {
+			if seen[it.ID] {
+				t.Fatalf("tarea repetida %s", it.ID)
+			}
+			seen[it.ID] = true
+		}
+		if p.NextCursor == nil {
+			break
+		}
+		in.Cursor = *p.NextCursor
+	}
+	if len(seen) != 25 {
+		t.Fatalf("se esperaban 25 tareas distintas, hay %d", len(seen))
+	}
+}

@@ -55,3 +55,7 @@ Verify: Con los emuladores y datos semilla: buscar `?q=reunion` y `?q=REUNIÓN` 
 - parent — _bmad-output/epic-backend-tasks-api/epic-backend-tasks-api.md, sección Requirements
 - architecture — _bmad-output/arch-spine-task-manager/arch-spine-task-manager.md (AD-5, AD-6)
 - contract — api/openapi.yaml
+
+## Notes
+
+- Heredado de la revisión de la historia 1 (2026-12-16): hoy `GET /tasks?q=<palabra>` responde 200 con **todas** las tareas, porque el servicio Go ignora `q` (`services/tasks/internal/http/handlers.go`, `list`). Esta historia debe hacer que `q` filtre y añadir un test que falle si vuelve a ignorarse. Ver `deferred-work.md`.

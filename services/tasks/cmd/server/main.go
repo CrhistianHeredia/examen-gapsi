@@ -15,12 +15,13 @@ import (
 
 	"github.com/CrhistianHeredia/examen-gapsi/services/tasks/internal/auth"
 	httpapi "github.com/CrhistianHeredia/examen-gapsi/services/tasks/internal/http"
+	"github.com/CrhistianHeredia/examen-gapsi/services/tasks/internal/logging"
 	"github.com/CrhistianHeredia/examen-gapsi/services/tasks/internal/store"
 	"github.com/CrhistianHeredia/examen-gapsi/services/tasks/internal/task"
 )
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger := logging.New(os.Stdout)
 	if err := run(logger); err != nil {
 		logger.Error("el servidor terminó con error", "error", err.Error())
 		os.Exit(1)
@@ -69,6 +70,9 @@ func run(logger *slog.Logger) error {
 		Addr:              ":" + port,
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
 	errCh := make(chan error, 1)

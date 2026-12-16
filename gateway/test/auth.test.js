@@ -7,6 +7,7 @@ describe('autenticación (REQ-11)', () => {
     ['sin header', undefined],
     ['token inválido o expirado', 'Bearer expirado'],
     ['esquema distinto', `Basic ${TOKEN}`],
+    ['texto extra tras el token', `Bearer ${TOKEN} extra`],
   ])('%s → 401 Problem sin llamar al servicio', async (_name, header) => {
     const { app, tasksClient } = setup();
     const req = request(app).get('/tasks');
@@ -36,6 +37,15 @@ describe('GET /me (REQ-10)', () => {
     expect(tasksClient.createTask).not.toHaveBeenCalled();
   });
 
+  it('token sin name ni email → strings vacíos y sin picture (contrato User)', async () => {
+    const { app, verifier } = setup();
+    verifier.verifyIdToken.mockResolvedValue({ uid: 'u2' });
+    const res = await request(app).get('/me').set('Authorization', `Bearer ${TOKEN}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ uid: 'u2', name: '', email: '' });
+  });
+
   it('sin token → 401', async () => {
     const { app } = setup();
     expect((await request(app).get('/me')).status).toBe(401);
@@ -50,10 +60,11 @@ describe('log de peticiones (REQ-16)', () => {
     await request(app).get('/tasks?limit=5').set('Authorization', `Bearer ${TOKEN}`);
     await request(app).get('/tasks');
 
-    await vi.waitFor(() => expect(lines.filter((l) => l.msg === 'request')).toHaveLength(2));
-    const reqLines = lines.filter((l) => l.msg === 'request');
+    await vi.waitFor(() => expect(lines.filter((l) => l.message === 'request')).toHaveLength(2));
+    const reqLines = lines.filter((l) => l.message === 'request');
     expect(reqLines[0]).toMatchObject({ method: 'GET', route: '/tasks', status: 200 });
     expect(reqLines[1]).toMatchObject({ route: '/tasks', status: 401 });
+    for (const l of reqLines) expect(l.severity).toBe('INFO');
     for (const l of reqLines) expect(typeof l.latency_ms).toBe('number');
     expect(JSON.stringify(lines)).not.toContain(TOKEN);
   });
@@ -75,13 +86,13 @@ describe('log de peticiones (REQ-16)', () => {
     expect(await done).toBe('cortada');
 
     await vi.waitFor(() => {
-      const reqLines = lines.filter((l) => l.msg === 'request');
+      const reqLines = lines.filter((l) => l.message === 'request');
       expect(reqLines).toHaveLength(1);
       expect(reqLines[0]).toMatchObject({ method: 'GET', route: '/tasks' });
       expect(typeof reqLines[0].latency_ms).toBe('number');
     });
     // Cuando el handler termina después, no se escribe una segunda línea.
     await new Promise((r) => setTimeout(r, 350));
-    expect(lines.filter((l) => l.msg === 'request')).toHaveLength(1);
+    expect(lines.filter((l) => l.message === 'request')).toHaveLength(1);
   });
 });
