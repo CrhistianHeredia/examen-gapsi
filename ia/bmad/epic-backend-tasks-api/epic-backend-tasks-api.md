@@ -80,6 +80,18 @@ Heredados de la [arquitectura, sección Context](../arch-spine-task-manager/arch
 - **REQ-38 — Búsqueda con símbolos:** IF `q` contiene caracteres que no son letras ni dígitos, THEN el servicio de tareas shall responder `400`.
 - **REQ-39 — Limpieza:** WHEN un operador ejecuta el script de limpieza con un `uid`, el script shall borrar todas las tareas de ese `uid`.
 - **REQ-32 (OKR-1, OKR-2) — Medición de latencia:** WHEN termina la prueba de carga con instancias activas, el operador shall registrar el p95 de lecturas y de escrituras.
+- **REQ-40 — Endpoint GraphQL:** WHEN un usuario autenticado envía una operación a `POST /graphql`, el gateway shall ejecutarla contra el esquema de `oas/schema.graphql`.
+- **REQ-41 — Consulta me:** WHEN una operación pide `me`, el gateway shall devolver nombre y correo de los claims sin llamar al servicio de tareas.
+- **REQ-42 — Consulta tasks:** WHEN una operación pide `tasks(limit, cursor, q)`, el gateway shall devolver la misma página que `GET /tasks` con esos parámetros.
+- **REQ-43 — Mutation createTask:** WHEN una operación ejecuta `createTask`, el gateway shall devolver la tarea que crea el servicio de tareas.
+- **REQ-44 — Mutation updateTask:** WHEN una operación ejecuta `updateTask(id, completed)`, el gateway shall devolver la tarea actualizada por el servicio de tareas.
+- **REQ-45 — Mutation deleteTask:** WHEN una operación ejecuta `deleteTask(id)` y el servicio de tareas la elimina, el gateway shall devolver `true`.
+- **REQ-46 — Token rechazado en GraphQL:** IF `POST /graphql` no trae un ID token de Firebase válido, THEN el gateway shall responder `401` en Problem Details.
+- **REQ-47 — Errores de negocio en GraphQL:** IF el servicio de tareas responde 4xx, THEN el gateway shall devolver un error GraphQL con el `status` y los `errors` del Problem Details.
+- **REQ-48 — Falla interna en GraphQL:** IF el servicio de tareas falla con 5xx o timeout, THEN el gateway shall devolver un error GraphQL 500 o 504 sin detalle interno.
+- **REQ-49 — Límite de lecturas en GraphQL:** WHEN una operación GraphQL pide `tasks`, el gateway shall contarla en el límite de lecturas por `uid` de REQ-26.
+- **REQ-50 — Límite de escrituras en GraphQL:** WHEN una operación GraphQL es una mutation, el gateway shall contarla en el límite de escrituras por `uid` de REQ-27.
+- **REQ-51 — GraphiQL en producción:** WHILE el gateway corre en Cloud Run, el gateway shall deshabilitar GraphiQL.
 
 ## Story Coverage Matrix
 
@@ -89,6 +101,7 @@ Heredados de la [arquitectura, sección Context](../arch-spine-task-manager/arch
 | **S2** | Completar y eliminar mis tareas | REQ-17 … REQ-20, REQ-33 | INV-1, INV-2, INV-3 | — |
 | **S3** | Buscar mis tareas por palabra, con índice y scripts de estructura, semilla y limpieza | REQ-14, REQ-15, REQ-21 … REQ-24, REQ-38, REQ-39 | INV-1, INV-4, INV-5 | — |
 | **S4** | Uso protegido y desplegado: límites, timeouts, Cloud Run, medición | REQ-25 … REQ-32, REQ-34 … REQ-37 | INV-1, INV-2, INV-3 | OKR-1, OKR-2 (mide) |
+| **S5** | Consultar y gestionar mis tareas por GraphQL, con los mismos límites y errores, desplegado | REQ-40 … REQ-51 | INV-1, INV-2, INV-7 | — |
 
 ## Done when
 
@@ -98,11 +111,13 @@ Heredados de la [arquitectura, sección Context](../arch-spine-task-manager/arch
 - El p95 medido cumple los valores Good de OKR-1 y OKR-2 en al menos 100 peticiones con instancias activas.
 - `grep -r "// PATTERN:"` encuentra al menos 2 patrones en `sources/gateway/` y al menos 2 en `sources/services/tasks/` (INV-7).
 - Los scripts de `scripts-db/` recrean índices, reglas y datos semilla en un emulador vacío, y el de limpieza los borra.
+- Con un token real, `POST /graphql` en Cloud Run responde a `me`, a `tasks` y a las 3 mutations, y sin token responde `401` (REQ-40 … REQ-46).
 
 ## Boundaries
 
 - Non-goal: el front-end React (Fase 4, metodología SDD).
-- Non-goal: GraphQL (Fase 6).
+- Non-goal: que el front-end use GraphQL; sigue con REST.
+- Non-goal: suscripciones GraphQL.
 - Non-goal: CI/CD con Cloud Build; los despliegues usan scripts de `sources/infra/`.
 - Touch point: `oas/openapi.yaml` — la iteración 4 de VibeCoding agrega `429` y `504`; la escribe el usuario; owner: el usuario (VibeCoding).
 
@@ -110,6 +125,7 @@ Heredados de la [arquitectura, sección Context](../arch-spine-task-manager/arch
 
 - architecture — ia/bmad/arch-spine-task-manager/arch-spine-task-manager.md, sección Invariants and decisions (AD-1 … AD-11)
 - contract — oas/openapi.yaml
+- contract — oas/schema.graphql (esquema GraphQL, historia 5)
 - plan — ia/PLAN.md, Fase 2
 
 ## Notes
@@ -122,3 +138,7 @@ Heredados de la [arquitectura, sección Context](../arch-spine-task-manager/arch
 - Decision (2026-12-16): `GET /me` no cuenta para el límite de lecturas (REQ-26).
 - Decision (2026-12-16): se incluye el script de limpieza del PLAN (Fase 3) en la historia 3 (REQ-39); esta épica absorbe la Fase 3.
 - Decision (2026-12-16): la historia 4 espera la iteración 4 de VibeCoding (`429` y `504` en el contrato), que escribe el usuario.
+- Decision (2026-12-16): replanteo — GraphQL (Fase 6) entra como historia 5 de esta épica, sin tocar las historias 1–4. Los detalles técnicos los fija el usuario sin pasar por Winston; la arquitectura ya fijaba GraphQL Yoga sobre Express reutilizando `TasksClient`.
+- Decision (2026-12-16): las operaciones GraphQL cuentan por tipo: `tasks` como lectura y una mutation como escritura, con los topes de REST; una operación que solo pide `me` no cuenta.
+- Decision (2026-12-16): errores GraphQL por convención: el token inválido responde `401` HTTP en Problem Details antes de GraphQL; el resto va en `errors[]` con `extensions` (`status`, `errors`) tomados del Problem Details.
+- Decision (2026-12-16): GraphiQL solo en local. El esquema SDL vive en `oas/schema.graphql`; `openapi.yaml` no cambia e INV-3 sigue aplicando a las rutas REST.
