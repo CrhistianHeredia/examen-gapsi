@@ -106,7 +106,7 @@ export default function TasksPage() {
   // D9: el centinela solo pide mientras hay más páginas y no hay carga ni error en curso
   const sentinelRef = useInfiniteScroll({
     onLoadMore: fetchNextPage,
-    enabled: Boolean(hasNextPage) && !isFetchingNextPage && !isError,
+    enabled: Boolean(hasNextPage) && !isFetchingNextPage && !isFetchNextPageError,
   })
 
   let body
@@ -119,6 +119,11 @@ export default function TasksPage() {
   } else {
     body = (
       <>
+        {isError && !isFetchNextPageError && (
+          <div className="mb-3">
+            <Notice kind="error" message={errorMessage(error)} onRetry={() => refetch()} />
+          </div>
+        )}
         <TaskList tasks={tasks} onToggle={onToggle} onDelete={openDelete} togglingIds={togglingIds} />
         {isFetchingNextPage && <p className="py-4 text-center text-slate-600">Cargando más…</p>}
         {isFetchNextPageError && (

@@ -15,6 +15,7 @@ export function renderWithProviders(ui, { repository, auth, queryClient } = {}) 
     status: 'signedIn',
     user: { uid: 'u1', name: 'Ana Pérez', email: 'ana.perez@gmail.com' },
     expired: false,
+    signInError: null,
     signIn: vi.fn(),
     signOut: vi.fn(),
     getToken: vi.fn().mockResolvedValue('t'),

@@ -2,7 +2,9 @@
 const WORD = /^[\p{L}\p{N}]{1,50}$/u
 
 export function normalizeSearch(text) {
-  const q = text.trim()
-  if (q === '') return { q: '', valid: true }
-  return { q, valid: WORD.test(q) }
+  const trimmed = text.trim()
+  if (trimmed === '') return { q: '', valid: true }
+  // Minúsculas: el back no distingue mayúsculas, así «Demo» y «demo» comparten caché
+  // (los acentos se conservan: el back los normaliza)
+  return { q: trimmed.toLocaleLowerCase(), valid: WORD.test(trimmed) }
 }

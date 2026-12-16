@@ -4,7 +4,7 @@ import { normalizeSearch } from './searchQuery'
 describe('normalizeSearch', () => {
   it('recorta y acepta una palabra', () => {
     expect(normalizeSearch('  demo ')).toEqual({ q: 'demo', valid: true })
-    expect(normalizeSearch('Demó')).toEqual({ q: 'Demó', valid: true })
+    expect(normalizeSearch('Demó')).toEqual({ q: 'demó', valid: true })
   })
 
   it('vacío es válido y significa sin filtro', () => {
@@ -21,5 +21,12 @@ describe('normalizeSearch', () => {
 
   it('devuelve el texto recortado cuando es inválido', () => {
     expect(normalizeSearch(' pan dulce ')).toEqual({ q: 'pan dulce', valid: false })
+  })
+})
+
+describe('normalizeSearch minúsculas', () => {
+  it('«Demo» y «DEMO» se normalizan a «demo»', () => {
+    expect(normalizeSearch('Demo').q).toBe('demo')
+    expect(normalizeSearch(' DEMO ').q).toBe('demo')
   })
 })

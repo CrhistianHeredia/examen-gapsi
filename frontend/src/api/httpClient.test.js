@@ -97,4 +97,12 @@ describe('httpClient', () => {
     expect(err.status).toBe(0)
     expect(err.title).toBe('Network Error')
   })
+
+  it('si getToken rechaza (sin sesión) no llama a fetch ni a onUnauthorized', async () => {
+    const { client, getToken, fetchMock, onUnauthorized } = setup()
+    getToken.mockRejectedValue(new ApiError({ status: 401, title: 'Unauthorized' }))
+    await expect(client.request('GET', '/tasks')).rejects.toMatchObject({ status: 401 })
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(onUnauthorized).not.toHaveBeenCalled()
+  })
 })

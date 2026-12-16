@@ -6,12 +6,15 @@ export default function ConfirmDialog({ open, title, onConfirm, onCancel, pendin
   const cancelRef = useRef(null)
   const onCancelRef = useRef(onCancel)
   onCancelRef.current = onCancel
+  const pendingRef = useRef(pending)
+  pendingRef.current = pending
 
   useEffect(() => {
     if (!open) return undefined
     cancelRef.current?.focus()
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onCancelRef.current()
+      // Con el DELETE en curso no se puede cancelar (cerraría el diálogo de otra tarea)
+      if (e.key === 'Escape' && !pendingRef.current) onCancelRef.current()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -36,7 +39,8 @@ export default function ConfirmDialog({ open, title, onConfirm, onCancel, pendin
             ref={cancelRef}
             type="button"
             onClick={onCancel}
-            className={`${button} border border-slate-300 text-slate-700 hover:bg-slate-50`}
+            disabled={pending}
+            className={`${button} border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50`}
           >
             Cancelar
           </button>

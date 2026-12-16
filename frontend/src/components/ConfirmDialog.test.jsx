@@ -37,6 +37,13 @@ describe('ConfirmDialog', () => {
     expect(onCancel).toHaveBeenCalledTimes(2)
   })
 
+  it('con pending desactiva Cancelar y Escape no cancela', async () => {
+    const { onCancel } = setup({ pending: true })
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+    await userEvent.setup().keyboard('{Escape}')
+    expect(onCancel).not.toHaveBeenCalled()
+  })
+
   it('con pending desactiva Eliminar', () => {
     setup({ pending: true })
     expect(screen.getByRole('button', { name: 'Eliminar' })).toBeDisabled()

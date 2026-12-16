@@ -47,13 +47,13 @@ describe('TasksPage búsqueda', () => {
     expect(screen.getByText('Todas uno')).toBeInTheDocument()
   })
 
-  it('«Demó» se envía tal cual', async () => {
+  it('«Demó» se envía en minúsculas conservando el acento', async () => {
     const repository = repo({ '': all })
     renderWithProviders(<TasksPage />, { repository })
     await screen.findByText('Todas uno')
     await user.type(box(), 'Demó')
     await advance(400)
-    expect(repository.listTasks).toHaveBeenCalledWith({ q: 'Demó', cursor: undefined })
+    expect(repository.listTasks).toHaveBeenCalledWith({ q: 'demó', cursor: undefined })
   })
 
   it('demo → vacío → demo: la segunda vez no hay petición', async () => {

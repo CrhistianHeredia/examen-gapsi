@@ -22,7 +22,7 @@ export default function App() {
     )
   }
   if (auth.status === 'signedOut') {
-    return <LoginScreen expired={auth.expired} onSignIn={auth.signIn} />
+    return <LoginScreen expired={auth.expired} error={auth.signInError} onSignIn={auth.signIn} />
   }
   return (
     <>

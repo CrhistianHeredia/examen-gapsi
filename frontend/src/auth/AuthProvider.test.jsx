@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { AuthProvider, useAuth } from './AuthProvider.jsx'
+import { ApiError } from '../api/ApiError.js'
 
 const fb = vi.hoisted(() => ({
   auth: { currentUser: null },
@@ -101,6 +102,32 @@ describe('AuthProvider', () => {
     await expect(ctx.getToken(true)).resolves.toBe('tok')
     expect(fb.auth.currentUser.getIdToken).toHaveBeenCalledWith(true)
   })
+
+  it('getToken sin usuario rechaza con ApiError 401', async () => {
+    renderAuth()
+    await expect(ctx.getToken(false)).rejects.toMatchObject({ name: 'ApiError', status: 401 })
+    await expect(ctx.getToken(false)).rejects.toBeInstanceOf(ApiError)
+    expect(ctx.expired).toBe(false)
+  })
+
+  it('signIn con popup bloqueado guarda signInError y se limpia al reintentar', async () => {
+    firebase.signInWithPopup.mockRejectedValueOnce({ code: 'auth/popup-blocked' })
+    renderAuth()
+    await act(() => ctx.signIn())
+    expect(ctx.signInError).toBe('No se pudo iniciar sesión. Inténtalo de nuevo.')
+    await act(() => ctx.signIn())
+    expect(ctx.signInError).toBeNull()
+  })
+
+  it.each(['auth/popup-closed-by-user', 'auth/cancelled-popup-request'])(
+    'signIn ignora en silencio %s',
+    async (code) => {
+      firebase.signInWithPopup.mockRejectedValueOnce({ code })
+      renderAuth()
+      await act(() => ctx.signIn())
+      expect(ctx.signInError).toBeNull()
+    },
+  )
 
   it('se desuscribe al desmontar', () => {
     const { unmount } = renderAuth()

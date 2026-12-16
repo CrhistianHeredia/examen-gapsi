@@ -101,4 +101,20 @@ describe('TasksPage lista', () => {
     expect(await screen.findByText('Tarea 25')).toBeInTheDocument()
     expect(listTasks).toHaveBeenNthCalledWith(3, { q: '', cursor: 'c1' })
   })
+
+  it('si falla un refetch con datos muestra aviso con reintento y el scroll sigue activo', async () => {
+    const listTasks = vi
+      .fn()
+      .mockResolvedValueOnce(page1)
+      .mockRejectedValueOnce(new ApiError({ status: 500 }))
+      .mockResolvedValueOnce(page1)
+    const { queryClient } = renderWithProviders(<TasksPage />, { repository: { listTasks } })
+    await screen.findByText('Tarea 20')
+    await act(() => queryClient.invalidateQueries())
+    expect(await screen.findByText('No se pudo conectar con el servidor')).toBeInTheDocument()
+    expect(screen.getByText('Tarea 20')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    await waitFor(() => expect(screen.queryByText('No se pudo conectar con el servidor')).not.toBeInTheDocument())
+    expect(listTasks).toHaveBeenCalledTimes(3)
+  })
 })

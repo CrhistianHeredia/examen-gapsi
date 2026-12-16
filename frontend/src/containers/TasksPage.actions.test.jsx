@@ -121,6 +121,20 @@ describe('TasksPage eliminar', () => {
     expect(trigger).toHaveFocus()
   })
 
+  it('con el DELETE pendiente, Cancelar y Escape no cierran el diálogo', async () => {
+    let resolveDelete
+    const deleteTask = vi.fn().mockReturnValue(new Promise((r) => (resolveDelete = r)))
+    renderWithProviders(<TasksPage />, { repository: { listTasks: list(task('a')), deleteTask } })
+    await userEvent.click(await del('a'))
+    const dialog = screen.getByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toBeDisabled())
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await act(async () => resolveDelete())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   it('Eliminar → Confirmar → 204 quita la tarea', async () => {
     const deleteTask = vi.fn().mockResolvedValue(undefined)
     renderWithProviders(<TasksPage />, { repository: { listTasks: list(task('a'), task('b')), deleteTask } })
