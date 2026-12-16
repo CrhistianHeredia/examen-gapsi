@@ -8,7 +8,7 @@ Gestor de tareas personal: cada usuario entra con su cuenta de Google y crea, li
 
 | Carpeta | Contenido |
 |---|---|
-| [`sources/`](sources/) | Código fuente: [`gateway/`](sources/gateway/) (API Gateway Node.js), [`services/tasks/`](sources/services/tasks/) (servicio Go), [`frontend/`](sources/frontend/) (React, pendiente) e [`infra/`](sources/infra/) (despliegue en GCP) |
+| [`sources/`](sources/) | Código fuente: [`gateway/`](sources/gateway/) (API Gateway Node.js), [`services/tasks/`](sources/services/tasks/) (servicio Go), [`frontend/`](sources/frontend/) (React) e [`infra/`](sources/infra/) (despliegue en GCP) |
 | [`oas/`](oas/) | Contrato [`openapi.yaml`](oas/openapi.yaml), fuente de verdad entre front, gateway y servicio |
 | [`scripts-db/`](scripts-db/) | Reglas e índices de Firestore, sus tests y los scripts de estructura, semilla y limpieza |
 | [`ia/`](ia/) | Evidencia de las metodologías con IA: VibeCoding, BMad y SDD (ver [`ia/README.md`](ia/README.md)) |

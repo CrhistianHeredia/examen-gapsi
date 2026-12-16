@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/* D26–D28: animaciones (FE-35…37). Las utilidades se usan con motion-safe: (NF-11) */
+@theme {
+  --animate-fade-in: fade-in 200ms ease-out;
+  --animate-task-in: task-in 250ms ease-out;
+  --animate-check-pop: check-pop 200ms ease-out;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes task-in {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes check-pop {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+  }
+}
+
+/* D27: tachado dibujado con un degradado que crece de izquierda a derecha, también en varias líneas */
+.task-strike {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 55%;
+  background-size: 0% 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-size 300ms ease-out, color 300ms;
+}
+.task-strike[data-completed="true"] {
+  background-size: 100% 2px;
+}
+/* Sin animación o con colores forzados el degradado no basta: se respalda con el tachado nativo */
+@media (prefers-reduced-motion: reduce) {
+  .task-strike {
+    transition: none;
+  }
+  .task-strike[data-completed="true"] {
+    background-image: none;
+    text-decoration: line-through;
+  }
+}
+@media (forced-colors: active) {
+  .task-strike[data-completed="true"] {
+    background-image: none;
+    text-decoration: line-through;
+  }
+}
