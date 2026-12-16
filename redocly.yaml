@@ -1,0 +1,8 @@
+# Configuración del linter del contrato OpenAPI (npx @redocly/cli lint)
+extends:
+  - recommended
+rules:
+  # Proyecto de evaluación sin licencia definida.
+  info-license: off
+  # El servidor de Cloud Run se agrega en la Fase 5; localhost es el gateway local.
+  no-server-example.com: off
