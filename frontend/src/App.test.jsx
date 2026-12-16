@@ -1,7 +1,11 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import App from './App.jsx'
 import { renderWithProviders } from '../test/renderWithProviders.jsx'
+
+const repository = {
+  getMe: vi.fn().mockResolvedValue({ uid: 'u1', name: 'Ana Pérez', email: 'ana.perez@gmail.com' }),
+}
 
 describe('App', () => {
   it('sin sesión solo muestra «Continuar con Google»', () => {
@@ -22,14 +26,14 @@ describe('App', () => {
   })
 
   it('con sesión muestra «Tus tareas»', () => {
-    renderWithProviders(<App />)
+    renderWithProviders(<App />, { repository })
     expect(screen.getByText('Tus tareas')).toBeInTheDocument()
   })
 
   it('al pasar a signedOut vacía la caché', () => {
-    const { queryClient, rerender } = renderWithProviders(<App />)
+    const { queryClient, rerender } = renderWithProviders(<App />, { repository })
     queryClient.setQueryData(['tasks', ''], { pages: [], pageParams: [] })
-    expect(queryClient.getQueryCache().getAll().length).toBe(1)
+    expect(queryClient.getQueryData(['tasks', ''])).toBeDefined()
     rerender(<App />, { status: 'signedOut', user: null })
     expect(queryClient.getQueryCache().getAll().length).toBe(0)
   })

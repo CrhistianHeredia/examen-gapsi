@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from './auth/AuthProvider.jsx'
 import LoginScreen from './components/LoginScreen.jsx'
+import Header from './components/Header.jsx'
 
 export default function App() {
   const auth = useAuth()
@@ -24,8 +25,11 @@ export default function App() {
   }
   // Marcador: la Tarea 6 lo reemplaza por TasksPage
   return (
-    <main className="p-4">
-      <h1>Tus tareas</h1>
-    </main>
+    <>
+      <Header />
+      <main className="p-4">
+        <h1>Tus tareas</h1>
+      </main>
+    </>
   )
 }
