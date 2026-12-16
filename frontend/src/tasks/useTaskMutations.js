@@ -27,14 +27,13 @@ export function useToggleTask() {
     mutationFn: ({ id, completed }) => tasksRepository.updateTask(id, { completed }),
     onMutate: async ({ id, completed }) => {
       await queryClient.cancelQueries({ queryKey: taskKeys.all })
-      const snapshot = queryClient.getQueriesData({ queryKey: taskKeys.all })
       patchAll(queryClient, (d) => patchTask(d, id, { completed }))
-      return { snapshot }
     },
-    onError: (err, { id }, ctx) => {
+    onError: (err, { id, completed }) => {
       // 404: la tarea ya no existe, se quita en vez de restaurarla
       if (err?.status === 404) return patchAll(queryClient, (d) => removeTask(d, id))
-      for (const [key, data] of ctx?.snapshot ?? []) queryClient.setQueryData(key, data)
+      // solo se revierte esta tarea: un snapshot pisaría toggles concurrentes y otros cambios
+      patchAll(queryClient, (d) => patchTask(d, id, { completed: !completed }))
     },
     onSuccess: (task) => patchAll(queryClient, (d) => replaceTask(d, task)),
   })

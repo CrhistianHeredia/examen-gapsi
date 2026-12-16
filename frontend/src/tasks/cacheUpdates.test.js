@@ -62,5 +62,8 @@ describe('cacheUpdates', () => {
     const d = data()
     expect(patchTask(d, 'zz', { completed: true })).toBe(d)
     expect(patchTask(undefined, '1', {})).toBeUndefined()
+    // una tarea ya eliminada no resucita
+    const without = removeTask(d, '2')
+    expect(patchTask(without, '2', { completed: false })).toBe(without)
   })
 })

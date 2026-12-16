@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import TasksPage from './TasksPage.jsx'
 import { renderWithProviders } from '../../test/renderWithProviders.jsx'
@@ -63,6 +63,20 @@ describe('TasksPage completar', () => {
     await waitFor(() =>
       expect(queryClient.getQueryData(['tasks', 'demo']).pages[0].items[0].completed).toBe(true),
     )
+  })
+
+  it('dos toggles concurrentes que fallan revierten cada uno solo su tarea', async () => {
+    const rejects = {}
+    const updateTask = vi.fn((id) => new Promise((_, rej) => (rejects[id] = rej)))
+    renderWithProviders(<TasksPage />, { repository: { listTasks: list(task('a'), task('b')), updateTask } })
+    await userEvent.click(await check('a'))
+    await userEvent.click(await check('b'))
+    await act(async () => rejects.a(new ApiError({ status: 500 })))
+    expect(screen.getByRole('checkbox', { name: 'Completar «Tarea a»' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Completar «Tarea b»' })).toBeChecked()
+    await act(async () => rejects.b(new ApiError({ status: 500 })))
+    expect(screen.getByRole('checkbox', { name: 'Completar «Tarea a»' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Completar «Tarea b»' })).not.toBeChecked()
   })
 
   it('PATCH 404 quita la tarea y avisa', async () => {
