@@ -1,0 +1,140 @@
+package task_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/CrhistianHeredia/examen-gapsi/services/tasks/internal/store"
+	"github.com/CrhistianHeredia/examen-gapsi/services/tasks/internal/task"
+)
+
+func clock(start time.Time) func() time.Time {
+	n := 0
+	return func() time.Time {
+		n++
+		return start.Add(time.Duration(n) * time.Second)
+	}
+}
+
+func fieldOf(t *testing.T, err error) string {
+	t.Helper()
+	var ve *task.ValidationError
+	if !errors.As(err, &ve) {
+		t.Fatalf("err = %v, se esperaba ValidationError", err)
+	}
+	return ve.Errors[0].Field
+}
+
+func TestCreate(t *testing.T) {
+	now := time.Date(2026, 12, 16, 10, 0, 0, 123456789, time.FixedZone("X", -6*3600))
+	svc := task.NewService(store.NewMemory(), func() time.Time { return now })
+	got, err := svc.Create(context.Background(), "u1", task.CreateInput{Title: "  Preparar demo  "})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID == "" || got.Title != "Preparar demo" || got.Description != "" || got.Completed {
+		t.Fatalf("tarea = %+v", got)
+	}
+	if got.CreatedAt.Location() != time.UTC || got.CreatedAt.Nanosecond() != 123456000 {
+		t.Fatalf("createdAt = %v, se esperaba UTC truncado a µs", got.CreatedAt)
+	}
+}
+
+func TestCreateValidation(t *testing.T) {
+	svc := task.NewService(store.NewMemory(), nil)
+	ctx := context.Background()
+	cases := []struct {
+		name, field string
+		in          task.CreateInput
+	}{
+		{"vacío", "title", task.CreateInput{Title: ""}},
+		{"en blanco", "title", task.CreateInput{Title: "   "}},
+		{"largo", "title", task.CreateInput{Title: strings.Repeat("a", 121)}},
+		{"descripción larga", "description", task.CreateInput{Title: "ok", Description: strings.Repeat("d", 1001)}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := svc.Create(ctx, "u1", c.in)
+			if f := fieldOf(t, err); f != c.field {
+				t.Fatalf("field = %s, se esperaba %s", f, c.field)
+			}
+		})
+	}
+	// Límites exactos (cuenta runas, no bytes).
+	if _, err := svc.Create(ctx, "u1", task.CreateInput{Title: strings.Repeat("ñ", 120), Description: strings.Repeat("é", 1000)}); err != nil {
+		t.Fatalf("límites exactos: %v", err)
+	}
+}
+
+func TestListPagination(t *testing.T) {
+	svc := task.NewService(store.NewMemory(), clock(time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)))
+	ctx := context.Background()
+	for i := 0; i < 25; i++ {
+		if _, err := svc.Create(ctx, "u1", task.CreateInput{Title: "t"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := svc.List(ctx, "u1", task.ListInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Items) != 20 || first.NextCursor == nil {
+		t.Fatalf("primera página: %d items, cursor %v", len(first.Items), first.NextCursor)
+	}
+	for i := 1; i < len(first.Items); i++ {
+		if !first.Items[i-1].CreatedAt.After(first.Items[i].CreatedAt) {
+			t.Fatal("no está en orden createdAt desc")
+		}
+	}
+	second, err := svc.List(ctx, "u1", task.ListInput{Cursor: *first.NextCursor})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(second.Items) != 5 || second.NextCursor != nil {
+		t.Fatalf("segunda página: %d items, cursor %v", len(second.Items), second.NextCursor)
+	}
+	seen := map[string]bool{}
+	for _, it := range append(first.Items, second.Items...) {
+		if seen[it.ID] {
+			t.Fatalf("tarea repetida %s", it.ID)
+		}
+		seen[it.ID] = true
+	}
+}
+
+func TestListLimit(t *testing.T) {
+	svc := task.NewService(store.NewMemory(), clock(time.Now()))
+	ctx := context.Background()
+	for i := 0; i < 8; i++ {
+		_, _ = svc.Create(ctx, "u1", task.CreateInput{Title: "t"})
+	}
+	five := 5
+	p, err := svc.List(ctx, "u1", task.ListInput{Limit: &five})
+	if err != nil || len(p.Items) != 5 || p.NextCursor == nil {
+		t.Fatalf("limit 5: %v %d %v", err, len(p.Items), p.NextCursor)
+	}
+	for _, n := range []int{0, 51, -1} {
+		n := n
+		_, err := svc.List(ctx, "u1", task.ListInput{Limit: &n})
+		if f := fieldOf(t, err); f != "limit" {
+			t.Fatalf("limit %d: field %s", n, f)
+		}
+	}
+	_, err = svc.List(ctx, "u1", task.ListInput{Cursor: "basura"})
+	if f := fieldOf(t, err); f != "cursor" {
+		t.Fatalf("cursor basura: field %s", f)
+	}
+}
+
+func TestListEmptyAndIsolation(t *testing.T) {
+	svc := task.NewService(store.NewMemory(), nil)
+	ctx := context.Background()
+	_, _ = svc.Create(ctx, "a", task.CreateInput{Title: "de A"})
+	p, err := svc.List(ctx, "b", task.ListInput{})
+	if err != nil || p.Items == nil || len(p.Items) != 0 || p.NextCursor != nil {
+		t.Fatalf("B ve %+v (%v)", p, err)
+	}
+}

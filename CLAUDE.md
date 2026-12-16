@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Task manager evaluado contra una lista de requisitos con pesos (ver `docs/PLAN.md`: decisiones, arquitectura, fases y tareas). Responder al usuario en español.
 
-Estado actual: Fase 1 completa (contrato OpenAPI). Aún no hay código de aplicación; **actualizar la sección "Comandos" cuando se creen**.
+Estado actual: Fase 2 en curso (back-end con BMad). Historia 1 "Crear y listar mis tareas" implementada: gateway (`GET /me`, `GET/POST /tasks`), servicio Go (`GET/POST /tasks`) y reglas de Firestore. Pendientes: historias 2–4 (`PATCH`/`DELETE`, búsqueda `q`, rate limit/IAM/despliegue). Aún no hay front-end; **actualizar la sección "Comandos" cuando se creen paquetes nuevos**.
 
 ## Arquitectura
 
@@ -41,7 +41,7 @@ Firestore: users/{uid}/tasks/{taskId}         db/
 | Parte | Metodología | Evidencia |
 |---|---|---|
 | Contrato OpenAPI | VibeCoding (prompts iterativos) | log de prompts en `docs/vibecoding/` |
-| Back-end (gateway + servicio Go) | BMad (config en `_bmad/`). Equipo: Architect (Winston) → PO (Sofia) → Dev (Amelia, `bmad-build`) → QA (`bmad-qa-generate-e2e-tests`, `bmad-code-review`) | `_bmad-output/` |
+| Back-end (gateway + servicio Go) | BMad (config en `_bmad/`). Equipo: Architect (Winston) → PO (Sofia) → Dev (Amelia, `bmad-build`) → QA (Quinn, `bmad-qa-generate-e2e-tests`, `bmad-code-review`) | `_bmad-output/` |
 | Front-end | SDD: spec → plan → tasks → implementación | `docs/frontend/spec.md`, `plan.md`, `tasks.md` |
 
 No implementar back-end fuera del flujo BMad ni front-end sin spec/plan/tasks previos en `docs/frontend/`.
@@ -64,4 +64,13 @@ Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, S
 - Lint del contrato: `npx @redocly/cli lint api/openapi.yaml` (config en `redocly.yaml`; debe quedar sin avisos).
 - Cualquier cambio al contrato se registra como nueva iteración en `docs/vibecoding/openapi-log.md` (prompt → resultado → linter) y sube `info.version`.
 
-_Resto pendiente: se completa al crear cada paquete (frontend, gateway, services/tasks, db)._
+- Emuladores (`firebase.json` en la raíz: Firestore 8085, Auth 9099, sin UI). Usar siempre el proyecto `demo-task-manager` para no tocar `gipsatest-cb903`: `firebase emulators:start --only firestore,auth --project demo-task-manager`.
+- Servicio Go (`services/tasks`, requiere Go en el PATH):
+  - Vet + tests unitarios: `cd services/tasks && go vet ./... && go test ./...` (la integración con Firestore se omite sin `FIRESTORE_EMULATOR_HOST`).
+  - Con integración: `firebase emulators:exec --only firestore --project demo-task-manager "cd services/tasks && go test ./..."`.
+  - Compilar / ejecutar: `cd services/tasks && go build -o bin/server ./cmd/server`; variables `PORT` (8081), `GOOGLE_CLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`.
+- Gateway (`gateway`, Node ESM): `cd gateway && npm install`, tests `npx vitest run`, arranque `npm start`; variables `PORT` (8080), `TASKS_SERVICE_URL` (http://localhost:8081), `GOOGLE_CLOUD_PROJECT`, `FIREBASE_AUTH_EMULATOR_HOST`. Carga `api/openapi.yaml` con ruta relativa al repo.
+- Reglas de Firestore (`db/firestore.rules`): `cd db && npm install`, luego `firebase emulators:exec --only firestore --project demo-task-manager "cd db && npx vitest run"`.
+- Patrones marcados: `grep -rn "// PATTERN:" gateway/src services/tasks`.
+
+_Pendiente: comandos del front-end y de despliegue (historia 4)._

@@ -75,7 +75,7 @@ infra/                  scripts de despliegue GCP
 9. Architect (Winston) → arquitectura en `_bmad-output/`
 10. PO (Sofia) → épicas e historias en `_bmad-output/`
 11. Dev (Amelia, `bmad-build`) → implementación por historia
-12. QA (`bmad-qa-generate-e2e-tests` + `bmad-code-review`) → tests de API y revisión
+12. QA (Quinn, `bmad-qa-generate-e2e-tests` + `bmad-code-review`) → tests de API y revisión
 13. Tests unitarios (`go test`, Vitest) dentro de cada historia
 
 ### Fase 3 — Base de datos
