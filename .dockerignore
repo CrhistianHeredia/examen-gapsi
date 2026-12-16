@@ -1,6 +1,6 @@
-# Contexto de gateway/Dockerfile (raíz del repo): solo lo que la imagen necesita.
+# Contexto de sources/gateway/Dockerfile (raíz del repo): solo lo que la imagen necesita.
 *
-!gateway/package.json
-!gateway/package-lock.json
-!gateway/src/
-!api/openapi.yaml
+!sources/gateway/package.json
+!sources/gateway/package-lock.json
+!sources/gateway/src/
+!oas/openapi.yaml

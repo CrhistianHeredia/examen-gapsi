@@ -1,6 +1,6 @@
 [core]
 project_name = "task-manager-app"
-output_folder = "{project-root}/_bmad-output"
+output_folder = "{project-root}/ia/bmad"
 
 [modules.core-tools]
 design_system = ""

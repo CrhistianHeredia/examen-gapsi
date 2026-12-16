@@ -31,5 +31,5 @@ firebase-debug.log
 firestore-debug.log
 ui-debug.log
 # Binarios de Go
-services/tasks/bin/
+sources/services/tasks/bin/
 *.exe
