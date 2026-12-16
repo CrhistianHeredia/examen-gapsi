@@ -41,6 +41,7 @@ describe('TasksPage búsqueda', () => {
     expect(screen.queryByText(MSG)).not.toBeInTheDocument() // sin parpadeo mientras escribe
     await advance(400)
     expect(screen.getByText(MSG)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(MSG)
     expect(box()).toHaveAttribute('aria-invalid', 'true')
     expect(repository.listTasks).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Todas uno')).toBeInTheDocument()

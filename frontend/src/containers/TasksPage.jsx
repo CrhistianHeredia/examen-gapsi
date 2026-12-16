@@ -49,6 +49,7 @@ export default function TasksPage() {
   const [toDelete, setToDelete] = useState(null)
   const [actionNotice, setActionNotice] = useState(null)
   const openerRef = useRef(null)
+  const headingRef = useRef(null)
 
   const fail = (err) =>
     setActionNotice(
@@ -90,12 +91,16 @@ export default function TasksPage() {
   const confirmDelete = async () => {
     const { id } = toDelete
     setActionNotice(null)
+    let deleted = false
     try {
       await remove.mutateAsync(id)
+      deleted = true
     } catch (err) {
       fail(err)
     }
     closeDelete()
+    // La tarea (y su botón) desaparece: el foco pasa al encabezado de la lista
+    if (deleted) headingRef.current?.focus()
   }
 
   // D9: el centinela solo pide mientras hay más páginas y no hay carga ni error en curso
@@ -128,7 +133,7 @@ export default function TasksPage() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
-      <h1 className="mb-4 text-xl font-semibold text-slate-900">Tus tareas</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="mb-4 text-xl font-semibold text-slate-900 focus:outline-none">Tus tareas</h1>
       <SearchBar value={text} onChange={setText} error={valid ? undefined : SEARCH_ERROR} />
       <TaskForm onSubmit={(v) => create.mutateAsync(v)} pending={create.isPending} fieldErrors={fieldErrors} />
       {create.isError && !isValidation && (

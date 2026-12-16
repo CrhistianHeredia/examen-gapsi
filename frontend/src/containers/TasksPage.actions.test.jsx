@@ -132,6 +132,14 @@ describe('TasksPage eliminar', () => {
     expect(screen.getByText('Tarea b')).toBeInTheDocument()
   })
 
+  it('tras eliminar con éxito el foco pasa al encabezado «Tus tareas»', async () => {
+    const deleteTask = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<TasksPage />, { repository: { listTasks: list(task('a'), task('b')), deleteTask } })
+    await userEvent.click(await del('a'))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Eliminar' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Tus tareas' })).toHaveFocus())
+  })
+
   it('DELETE 404 quita la tarea y avisa «La tarea ya no existe»', async () => {
     const deleteTask = vi.fn().mockRejectedValue(new ApiError({ status: 404 }))
     renderWithProviders(<TasksPage />, { repository: { listTasks: list(task('a'), task('b')), deleteTask } })

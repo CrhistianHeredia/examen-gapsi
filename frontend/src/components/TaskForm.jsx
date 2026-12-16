@@ -60,7 +60,7 @@ export default function TaskForm({ onSubmit, pending = false, fieldErrors = {} }
           className={`${field} ${border(titleError)}`}
         />
         <div id="task-title-help" className="mt-1 flex justify-between gap-2 text-sm">
-          <span className="text-red-700">{titleError}</span>
+          <span aria-live="polite" className="text-red-700">{titleError}</span>
           <span className="text-slate-600">{`${title.length}/${TITLE_MAX}`}</span>
         </div>
       </div>
@@ -79,7 +79,7 @@ export default function TaskForm({ onSubmit, pending = false, fieldErrors = {} }
           className={`${field} ${border(descriptionError)}`}
         />
         <div id="task-description-help" className="mt-1 flex justify-between gap-2 text-sm">
-          <span className="text-red-700">{descriptionError}</span>
+          <span aria-live="polite" className="text-red-700">{descriptionError}</span>
           <span className="text-slate-600">{`${description.length}/${DESCRIPTION_MAX}`}</span>
         </div>
       </div>

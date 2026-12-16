@@ -28,7 +28,7 @@ export default function SearchBar({ value, onChange, error }) {
         />
       </div>
       {error && (
-        <p id="task-search-error" className="mt-1 text-sm text-red-700">
+        <p id="task-search-error" role="alert" className="mt-1 text-sm text-red-700">
           {error}
         </p>
       )}

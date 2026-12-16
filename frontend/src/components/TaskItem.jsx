@@ -12,7 +12,7 @@ export default function TaskItem({ task, onToggle, onDelete, toggling = false })
         checked={completed}
         disabled={!onToggle || toggling}
         onChange={() => onToggle?.(task)}
-        className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-slate-800 disabled:cursor-not-allowed"
+        className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed"
       />
       <div className="min-w-0 flex-1">
         <p className={`break-words font-medium ${completed ? 'text-slate-500 line-through' : 'text-slate-900'}`}>
