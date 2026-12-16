@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Task manager evaluado contra una lista de requisitos con pesos (ver `docs/PLAN.md`: decisiones, arquitectura, fases y tareas). Responder al usuario en español.
 
-Estado actual: Fase 1 completa (contrato OpenAPI). Aún no hay código de aplicación; **actualizar la sección "Comandos" cuando se creen**.
+Estado actual: Fase 1 completa (contrato OpenAPI) y front-end (Fase 4) implementado en la rama `feat/frontend` según el SDD de `docs/frontend/`. Aún no hay más código de aplicación; **actualizar la sección "Comandos" cuando se creen**.
 
 ## Arquitectura
 
@@ -62,6 +62,7 @@ Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, S
 ## Comandos
 
 - Lint del contrato: `npx @redocly/cli lint api/openapi.yaml` (config en `redocly.yaml`; debe quedar sin avisos).
+- Front-end (`frontend`): `cd frontend && npm install`; `npm run dev` (Vite); tests `npx vitest run`; build `npm run build`. Variables (copiar `.env.example` a `.env.local`): `VITE_API_URL` (http://localhost:8080), `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` (`demo-task-manager` en local), `VITE_FIREBASE_APP_ID`, `VITE_AUTH_EMULATOR_HOST` (127.0.0.1:9099).
 - Cualquier cambio al contrato se registra como nueva iteración en `docs/vibecoding/openapi-log.md` (prompt → resultado → linter) y sube `info.version`.
 
 _Resto pendiente: se completa al crear cada paquete (frontend, gateway, services/tasks, db)._
