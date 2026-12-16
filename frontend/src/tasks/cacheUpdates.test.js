@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { prependTask, replaceTask, removeTask } from './cacheUpdates.js'
+import { prependTask, replaceTask, removeTask, patchTask } from './cacheUpdates.js'
 
 const t = (id, extra = {}) => ({ id, title: `T${id}`, description: '', completed: false, createdAt: '2026-12-16T10:00:00Z', ...extra })
 const data = () => ({
@@ -49,5 +49,18 @@ describe('cacheUpdates', () => {
     expect(prependTask(undefined, t('1'))).toBeUndefined()
     expect(replaceTask(undefined, t('1'))).toBeUndefined()
     expect(removeTask(undefined, '1')).toBeUndefined()
+  })
+
+  it('patchTask aplica los cambios a la tarea y conserva el resto', () => {
+    const d = data()
+    const next = patchTask(d, '3', { completed: true })
+    expect(next.pages[1].items[0]).toEqual(t('3', { completed: true }))
+    expect(next.pages[0]).toBe(d.pages[0])
+  })
+
+  it('patchTask devuelve el mismo data si no existe y tolera undefined', () => {
+    const d = data()
+    expect(patchTask(d, 'zz', { completed: true })).toBe(d)
+    expect(patchTask(undefined, '1', {})).toBeUndefined()
   })
 })

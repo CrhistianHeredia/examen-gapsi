@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import { useTasks } from '../tasks/useTasks.js'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll.js'
 import { errorMessage } from '../api/ApiError.js'
@@ -5,7 +6,8 @@ import TaskList from '../components/TaskList.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import Notice from '../components/Notice.jsx'
 import TaskForm from '../components/TaskForm.jsx'
-import { useCreateTask } from '../tasks/useTaskMutations.js'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
+import { useCreateTask, useToggleTask, useDeleteTask } from '../tasks/useTaskMutations.js'
 
 // PATTERN: Container/Presentational — datos y estado aquí; components/ solo recibe props
 export default function TasksPage() {
@@ -30,6 +32,61 @@ export default function TasksPage() {
     for (const { field, message } of create.error.errors ?? []) fieldErrors[field] ??= message
   }
 
+  const toggle = useToggleTask()
+  const remove = useDeleteTask()
+  const [togglingIds, setTogglingIds] = useState(() => new Set())
+  const [toDelete, setToDelete] = useState(null)
+  const [actionNotice, setActionNotice] = useState(null)
+  const openerRef = useRef(null)
+
+  const fail = (err) =>
+    setActionNotice(
+      err?.status === 404
+        ? { kind: 'info', message: 'La tarea ya no existe' }
+        : { kind: 'error', message: errorMessage(err) },
+    )
+  const setToggling = (id, on) =>
+    setTogglingIds((prev) => {
+      const next = new Set(prev)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
+
+  const onToggle = async (task) => {
+    setActionNotice(null)
+    setToggling(task.id, true)
+    try {
+      await toggle.mutateAsync({ id: task.id, completed: !task.completed })
+    } catch (err) {
+      fail(err)
+    } finally {
+      setToggling(task.id, false)
+    }
+  }
+
+  const openDelete = (task) => {
+    openerRef.current = document.activeElement
+    setToDelete(task)
+  }
+  // Al cerrar (cancelar o confirmar) el foco vuelve a quien abrió el diálogo
+  const closeDelete = () => {
+    setToDelete(null)
+    const opener = openerRef.current
+    openerRef.current = null
+    if (opener?.isConnected) opener.focus()
+  }
+  const confirmDelete = async () => {
+    const { id } = toDelete
+    setActionNotice(null)
+    try {
+      await remove.mutateAsync(id)
+    } catch (err) {
+      fail(err)
+    }
+    closeDelete()
+  }
+
   // D9: el centinela solo pide mientras hay más páginas y no hay carga ni error en curso
   const sentinelRef = useInfiniteScroll({
     onLoadMore: fetchNextPage,
@@ -46,7 +103,7 @@ export default function TasksPage() {
   } else {
     body = (
       <>
-        <TaskList tasks={tasks} />
+        <TaskList tasks={tasks} onToggle={onToggle} onDelete={openDelete} togglingIds={togglingIds} />
         {isFetchingNextPage && <p className="py-4 text-center text-slate-600">Cargando más…</p>}
         {isFetchNextPageError && (
           <div className="pt-3">
@@ -67,7 +124,19 @@ export default function TasksPage() {
           <Notice kind="error" message={errorMessage(create.error)} onClose={create.reset} />
         </div>
       )}
+      {actionNotice && (
+        <div className="mb-4">
+          <Notice kind={actionNotice.kind} message={actionNotice.message} onClose={() => setActionNotice(null)} />
+        </div>
+      )}
       {body}
+      <ConfirmDialog
+        open={toDelete !== null}
+        title={toDelete?.title ?? ''}
+        pending={remove.isPending}
+        onConfirm={confirmDelete}
+        onCancel={closeDelete}
+      />
     </main>
   )
 }

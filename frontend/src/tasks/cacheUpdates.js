@@ -30,3 +30,10 @@ export function removeTask(data, id) {
   if (!data) return data
   return mapPages(data, (items) => (items.some((t) => t.id === id) ? items.filter((t) => t.id !== id) : items))
 }
+
+// Aplica cambios parciales a una tarea (para la actualización optimista)
+export function patchTask(data, id, changes) {
+  if (!data) return data
+  const found = data.pages.flatMap((p) => p.items).find((t) => t.id === id)
+  return found ? replaceTask(data, { ...found, ...changes }) : data
+}
