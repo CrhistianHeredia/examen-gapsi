@@ -1,0 +1,146 @@
+# Spec — Front-end del Task Manager
+
+> SDD, paso 1 de 3 (spec → [plan](plan.md) → [tasks](tasks.md)). Este documento dice **qué** hace el front y cómo se comprueba; el **cómo** va en `plan.md`.
+> Fuentes: [PLAN](../PLAN.md) (Fase 4 y decisiones), [CLAUDE.md](../../CLAUDE.md) (reglas de dominio), [contrato OpenAPI](../../oas/openapi.yaml) v0.3.0 y la [épica del back-end](../bmad/epic-backend-tasks-api/epic-backend-tasks-api.md).
+
+## 1. Propósito
+
+Una SPA donde una persona entra con su cuenta de Google y gestiona **solo sus** tareas: verlas, crearlas, completarlas, eliminarlas y buscarlas. El front habla únicamente con el API Gateway; nunca con Firestore ni con el servicio Go.
+
+## 2. Usuarios y alcance
+
+- **Usuario:** cualquier persona con cuenta de Google. Sin roles: cada uno ve solo lo suyo.
+- **Dentro:** login obligatorio, header con nombre y correo, lista con scroll infinito, crear, completar/descompletar, eliminar con confirmación, búsqueda por palabra, caché de páginas por filtro, formatos de fecha y hora.
+- **Fuera:** editar título o descripción (el contrato no lo permite), compartir tareas, modo offline, GraphQL (Fase 6), internacionalización (la UI queda en español; solo los meses van en inglés).
+
+## 3. Requisitos funcionales
+
+Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
+
+### Sesión
+- **FE-01 — Login obligatorio:** WHILE no hay sesión, la app shall mostrar solo la pantalla de inicio de sesión con el botón «Continuar con Google».
+- **FE-02 — Inicio de sesión:** WHEN el usuario completa el login con Google, la app shall mostrar la pantalla de tareas sin recargar la página.
+- **FE-03 — Sesión persistente:** WHEN el usuario recarga la página con una sesión válida, la app shall entrar directo a sus tareas.
+- **FE-04 — Header:** WHILE hay sesión, el header shall mostrar el nombre y el correo que devuelve `GET /me` (y la foto si viene `picture`).
+- **FE-05 — Cerrar sesión:** WHEN el usuario pulsa «Cerrar sesión», la app shall volver a la pantalla de login y vaciar la caché de tareas.
+- **FE-06 — Sesión vencida:** IF el gateway responde `401` aunque se renovó el token, THEN la app shall cerrar la sesión y mostrar el login con el aviso «Tu sesión expiró».
+
+### Lista
+- **FE-07 — Orden:** la lista shall mostrar las tareas de la más nueva a la más antigua, tal como llegan del gateway.
+- **FE-08 — Scroll infinito:** WHEN el usuario llega al final de la lista y `nextCursor` no es `null`, la app shall cargar la página siguiente (20 tareas) y añadirla debajo, sin duplicados.
+- **FE-09 — Fin de la lista:** WHEN `nextCursor` es `null`, la app shall dejar de pedir páginas.
+- **FE-10 — Lista vacía:** IF el usuario no tiene tareas, THEN la app shall mostrar un estado vacío que invita a crear la primera.
+- **FE-11 — Cada tarea muestra:** título, descripción (si no está vacía), estado y fecha de creación como `dd-MMM-yy HH:mm` (`16-Dec-26 15:04`), con mes en inglés y en la zona horaria del navegador.
+- **FE-12 — Completadas:** WHILE una tarea está completada, su título shall verse tachado (`line-through`).
+
+### Crear
+- **FE-13 — Formulario:** la app shall ofrecer un formulario con título (obligatorio, 1–120 caracteres, no solo espacios) y descripción (opcional, ≤1000 caracteres), con contador de caracteres.
+- **FE-14 — Validación local:** IF el título queda vacío al recortar espacios o un campo supera su máximo, THEN la app shall mostrar el error junto al campo y no enviar la petición.
+- **FE-15 — Alta:** WHEN el gateway responde `201`, la app shall poner la tarea al inicio de la lista y vaciar el formulario.
+- **FE-16 — Errores por campo:** IF el gateway responde `400` con `errors[{field,message}]`, THEN la app shall mostrar cada mensaje junto a su campo.
+
+### Completar y eliminar
+- **FE-17 — Toggle:** WHEN el usuario marca o desmarca una tarea, la app shall reflejar el cambio al instante y enviar `PATCH /tasks/{id}` con `completed`.
+- **FE-18 — Reversión:** IF el `PATCH` falla, THEN la app shall devolver la tarea a su estado anterior y avisar del error.
+- **FE-19 — Confirmación:** WHEN el usuario pide eliminar, la app shall pedir confirmación mostrando el título de la tarea; cancelar no cambia nada.
+- **FE-20 — Eliminar:** WHEN el usuario confirma y el gateway responde `204`, la app shall quitar la tarea de la lista.
+- **FE-21 — Tarea ya inexistente:** IF el `PATCH` o el `DELETE` responden `404`, THEN la app shall quitar la tarea de la lista y avisar «La tarea ya no existe».
+
+### Búsqueda
+- **FE-22 — Buscar:** WHEN el usuario escribe una palabra en el buscador y deja de teclear 300 ms, la app shall listar solo las tareas que la contienen completa en título o descripción (`GET /tasks?q=`), con el mismo scroll infinito.
+- **FE-23 — Una palabra:** IF el texto (recortado) tiene espacios, símbolos o más de 50 caracteres, THEN la app shall avisar «Busca una sola palabra (letras y números)» y no llamar al gateway.
+- **FE-24 — Limpiar:** WHEN el buscador queda vacío, la app shall volver a la lista completa.
+- **FE-25 — Sin resultados:** IF la búsqueda no encuentra tareas, THEN la app shall decirlo mostrando la palabra buscada.
+
+### Caché
+- **FE-26 — Páginas cacheadas:** WHEN el usuario vuelve a un filtro ya cargado (lista completa o una palabra), la app shall mostrar al instante las páginas que ya tenía, sin pedirlas de nuevo.
+- **FE-27 — Coherencia tras escribir:** WHEN una tarea se crea, cambia o se elimina, la app shall actualizar o quitar esa tarea en todas las páginas cacheadas, y descartar las búsquedas cacheadas cuyo resultado pueda haber cambiado por una tarea nueva.
+- **FE-28 — Alcance de la caché:** la caché shall vivir solo en memoria durante la sesión (se pierde al recargar o al cerrar sesión).
+
+### Errores y estados
+- **FE-29 — Cargando:** WHILE se carga la primera página o la siguiente, la app shall mostrar un indicador de carga, y los botones de una acción en curso quedan desactivados.
+- **FE-30 — Errores del gateway:** IF el gateway responde un error en Problem Details, THEN la app shall mostrar un aviso con su `title`/`detail`, con estos casos:
+  - `429`: «Demasiadas peticiones, prueba en N s» (N de `Retry-After`, si viene).
+  - `500`, `504` o fallo de red: «No se pudo conectar con el servidor», con opción de reintentar.
+- **FE-31 — Fallo al paginar:** IF falla la carga de una página siguiente, THEN la app shall conservar lo ya cargado y ofrecer «Reintentar» al final de la lista.
+
+## 4. Requisitos no funcionales
+
+- **NF-01 — Stack:** React + Vite + Tailwind + FontAwesome; Firebase Auth (proveedor Google) en el cliente; despliegue en Firebase Hosting.
+- **NF-02 — Solo el gateway:** cada petición lleva `Authorization: Bearer <ID token>`; la URL del gateway sale de configuración, no del código.
+- **NF-03 — Contrato:** las formas de petición y respuesta son las de `oas/openapi.yaml`; el front no conoce el formato interno del cursor.
+- **NF-04 — Responsive:** usable desde 360 px de ancho (móvil) hasta escritorio.
+- **NF-05 — Accesibilidad:** controles alcanzables con teclado, etiquetas en los campos, checkbox y botones con nombre accesible, foco devuelto tras cerrar la confirmación.
+- **NF-06 — Patrones:** ≥2 patrones marcados con `// PATTERN: <Nombre> — <por qué>` (previstos: Custom Hooks, Context/Provider, Container/Presentational, Service/Repository).
+- **NF-07 — Tests:** Vitest + Testing Library cubren los criterios de la sección 6 con el gateway simulado.
+- **NF-08 — Desarrollo local:** la app funciona contra el gateway local y el emulador de Auth (`demo-task-manager`), sin tocar el proyecto real.
+
+## 5. Pantallas (boceto)
+
+```
+┌───────────────────────────────────────────────┐
+│ Task Manager        [foto] Ana Pérez          │
+│                     ana.perez@gmail.com [Salir]│
+├───────────────────────────────────────────────┤
+│ [🔍 Buscar una palabra…                     ] │
+│                                               │
+│ Título*        [______________________] 0/120 │
+│ Descripción    [______________________] 0/1000│
+│                                   [+ Agregar] │
+├───────────────────────────────────────────────┤
+│ [ ] Preparar demo               16-Dec-26 15:04 [🗑]│
+│     Revisar el flujo de login                 │
+│ [x] ~~Comprar café~~            15-Dec-26 09:12 [🗑]│
+│ …                                             │
+│            (cargando más… / Reintentar)       │
+└───────────────────────────────────────────────┘
+Login: logo + «Continuar con Google» (+ aviso si la sesión expiró).
+Confirmación: «¿Eliminar "Preparar demo"?  [Cancelar] [Eliminar]».
+```
+
+## 6. Criterios de aceptación (verificación)
+
+| Caso | Condición | Resultado esperado | FE |
+|---|---|---|---|
+| A1 | Sin sesión | Solo se ve el login | 01 |
+| A2 | Login OK, `GET /me` devuelve Ana | Header con nombre y correo | 02, 04 |
+| A3 | Recarga con sesión | Entra directo a la lista | 03 |
+| A4 | Gateway `401` tras renovar token | Vuelve al login con «Tu sesión expiró» | 06 |
+| A5 | 25 tareas | Primero 20; al hacer scroll, 5 más; no pide una tercera | 07–09 |
+| A6 | `createdAt: 2026-12-16T15:04:05Z` en zona UTC | Muestra `16-Dec-26 15:04` | 11 |
+| A7 | Tarea completada | Título tachado | 12 |
+| A8 | Título `"   "` | Error en el campo; no hay petición | 14 |
+| A9 | Gateway `400` con `errors:[{field:"title"}]` | Mensaje bajo el título | 16 |
+| A10 | Crear OK | Aparece primera y el formulario se vacía | 15 |
+| A11 | `PATCH` falla | El checkbox vuelve a su estado y aparece un aviso | 17, 18 |
+| A12 | Eliminar → Cancelar | La tarea sigue | 19 |
+| A13 | Eliminar → Confirmar → `204` | La tarea desaparece | 20 |
+| A14 | `DELETE` `404` | La tarea desaparece y aparece «La tarea ya no existe» | 21 |
+| A15 | Buscar `demo` | `GET /tasks?q=demo` una vez tras 300 ms | 22 |
+| A16 | Buscar `pan dulce` o `pan-dulce` | Aviso y ninguna petición | 23 |
+| A17 | Buscar `demo`, limpiar, volver a `demo` | La segunda vez no hay petición nueva | 24, 26 |
+| A18 | Completar una tarea con `demo` cacheado | La tarea sale completada en ambas listas | 27 |
+| A19 | Gateway `429` con `Retry-After: 30` | «Demasiadas peticiones, prueba en 30 s» | 30 |
+| A20 | Falla la página 2 | Se conserva la página 1 y aparece «Reintentar» | 31 |
+
+## 7. Dependencias del back-end (preparadas para ajustes mínimos)
+
+El front se escribe contra el contrato v0.3.0 y deja previstos los cambios ya conocidos del back-end:
+
+| Cambio conocido | Origen | Qué deja listo el front |
+|---|---|---|
+| `429` con `RateLimit`/`Retry-After` | Historia 4, iteración 4 de VibeCoding | FE-30: el caso se maneja aunque aún no esté en el contrato |
+| `504` por timeout y `500` sin detalle | Historia 4 (AD-7) | FE-30: tratados como «no se pudo conectar» |
+| `q` sin símbolos (`400`) | Historia 3 (REQ-38), ajuste pendiente del `pattern` | FE-23 valida antes de llamar; si el gateway responde `400`, se muestra igual |
+| `PATCH`/`DELETE` | Historia 2 | FE-17…21 contra el contrato; se prueban con el gateway simulado |
+| CORS solo desde el dominio de Hosting | Historia 4 (REQ-37) | En local, la URL del gateway es configurable (NF-02); en la nube va el dominio de Hosting |
+| URL del gateway en Cloud Run | Historia 4 | Solo cambia la variable de configuración (NF-02) |
+
+## 8. Decisiones tomadas en este spec (propuestas, a confirmar)
+
+- Sin edición de título ni descripción: el contrato solo permite cambiar `completed`.
+- Búsqueda con espera de 300 ms tras teclear y validación local de «una sola palabra».
+- Toggle optimista con reversión (FE-17/18); el alta y el borrado esperan la respuesta del gateway.
+- Al crear una tarea se descartan las búsquedas cacheadas, porque la nueva tarea podría coincidir con ellas (FE-27).
+- Caché solo en memoria (FE-28): simple y sin datos de un usuario en el disco de otro.
+- UI en español; solo los meses van en inglés, por la regla de formato de fecha.

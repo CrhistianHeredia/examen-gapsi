@@ -4,24 +4,35 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Proyecto
 
-Task manager evaluado contra una lista de requisitos con pesos (ver `docs/PLAN.md`: decisiones, arquitectura, fases y tareas). Responder al usuario en español.
+Task manager evaluado contra una lista de requisitos con pesos (ver `ia/PLAN.md`: decisiones, arquitectura, fases y tareas). Responder al usuario en español.
 
-Estado actual: Fase 1 completa (contrato OpenAPI) y front-end (Fase 4) implementado en la rama `feat/frontend` según el SDD de `docs/frontend/`. Aún no hay más código de aplicación; **actualizar la sección "Comandos" cuando se creen**.
+Estado actual: back-end completo con BMad (historias 1–4) y desplegado en Cloud Run: `task-gateway` público y `task-service` privado por IAM; `sources/infra/verify.sh` pasa 7/7. El gateway expone `GET /me`, `GET/POST /tasks` y `PATCH/DELETE /tasks/{taskId}`, con búsqueda `q`, límites de uso (`429`), CORS, gzip y timeout 5 s (`504`). Quedan para la Fase 4 la operación con token real, la escritura 31 → `429` en Cloud Run y el p95 (`sources/infra/loadtest.mjs`). Front-end React implementado por SDD (`ia/sdd/`) en `sources/frontend/`; **actualizar la sección "Comandos" cuando se creen paquetes nuevos**.
+
+## Estructura de entregables (exigida; no mover)
+
+- `sources/`: código (`gateway/`, `services/tasks/`, `frontend/`, `infra/`).
+- `oas/openapi.yaml`: contrato.
+- `scripts-db/`: reglas e índices de Firestore, sus tests y los scripts de estructura, semilla y limpieza.
+- `ia/`: evidencia de las metodologías con IA (`vibecoding/`, `bmad/` = salida de BMad configurada en `_bmad/config.toml`, `sdd/`, `PLAN.md`).
+- `video/`: video de demostración.
+- `README.md` en la raíz.
+
+Los planes e historias de `ia/bmad/` anteriores a la reorganización citan las rutas viejas (`gateway/`, `services/tasks/`, `api/`, `db/`, `infra/`, `docs/`, `_bmad-output/`); son registro histórico y no se reescriben.
 
 ## Arquitectura
 
 ```
 React SPA (Firebase Hosting)
   └─ Google Sign-In (Firebase Auth) → ID token Bearer
-API Gateway Node.js (Cloud Run, público)      gateway/
-  └─ verifica token con firebase-admin, expone REST (api/openapi.yaml) y luego GraphQL
+API Gateway Node.js (Cloud Run, público)      sources/gateway/
+  └─ verifica token con firebase-admin, expone REST (oas/openapi.yaml) y luego GraphQL
   └─ llama al servicio Go con ID token de su service account
-Tasks Service Go (Cloud Run, privado/IAM)     services/tasks/
+Tasks Service Go (Cloud Run, privado/IAM)     sources/services/tasks/
   └─ lógica de negocio + acceso a Firestore
-Firestore: users/{uid}/tasks/{taskId}         db/
+Firestore: users/{uid}/tasks/{taskId}         scripts-db/
 ```
 
-- `api/openapi.yaml` es el **contrato fuente de verdad** entre front, gateway y servicio. Cambios de API empiezan ahí.
+- `oas/openapi.yaml` es el **contrato fuente de verdad** entre front, gateway y servicio. Cambios de API empiezan ahí.
 - El front nunca habla con Firestore ni con el servicio Go; solo con el gateway. Las reglas de Firestore niegan acceso de cliente.
 - El `uid` viene siempre del token verificado en el gateway, nunca del body/query.
 
@@ -40,11 +51,11 @@ Firestore: users/{uid}/tasks/{taskId}         db/
 
 | Parte | Metodología | Evidencia |
 |---|---|---|
-| Contrato OpenAPI | VibeCoding (prompts iterativos) | log de prompts en `docs/vibecoding/` |
-| Back-end (gateway + servicio Go) | BMad (config en `_bmad/`). Equipo: Architect (Winston) → PO (Sofia) → Dev (Amelia, `bmad-build`) → QA (`bmad-qa-generate-e2e-tests`, `bmad-code-review`) | `_bmad-output/` |
-| Front-end | SDD: spec → plan → tasks → implementación | `docs/frontend/spec.md`, `plan.md`, `tasks.md` |
+| Contrato OpenAPI | VibeCoding (prompts iterativos) | log de prompts en `ia/vibecoding/` |
+| Back-end (gateway + servicio Go) | BMad (config en `_bmad/`). Equipo: Architect (Winston) → PO (Sofia) → Dev (Amelia, `bmad-build`) → QA (Quinn, `bmad-qa-generate-e2e-tests`, `bmad-code-review`) | `ia/bmad/` |
+| Front-end | SDD: spec → plan → tasks → implementación | `ia/sdd/spec.md`, `plan.md`, `tasks.md` |
 
-No implementar back-end fuera del flujo BMad ni front-end sin spec/plan/tasks previos en `docs/frontend/`.
+No implementar back-end fuera del flujo BMad ni front-end sin spec/plan/tasks previos en `ia/sdd/`.
 
 ## Patrones de diseño
 
@@ -61,8 +72,25 @@ Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, S
 
 ## Comandos
 
-- Lint del contrato: `npx @redocly/cli lint api/openapi.yaml` (config en `redocly.yaml`; debe quedar sin avisos).
-- Front-end (`frontend`): `cd frontend && npm install`; `npm run dev` (Vite); tests `npx vitest run`; build `npm run build`. Variables (copiar `.env.example` a `.env.local`): `VITE_API_URL` (http://localhost:8080), `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` (`demo-task-manager` en local), `VITE_FIREBASE_APP_ID`, `VITE_AUTH_EMULATOR_HOST` (127.0.0.1:9099).
-- Cualquier cambio al contrato se registra como nueva iteración en `docs/vibecoding/openapi-log.md` (prompt → resultado → linter) y sube `info.version`.
+- Lint del contrato: `npx @redocly/cli lint oas/openapi.yaml` (config en `redocly.yaml`; debe quedar sin avisos).
+- Cualquier cambio al contrato se registra como nueva iteración en `ia/vibecoding/openapi-log.md` (prompt → resultado → linter) y sube `info.version`.
 
-_Resto pendiente: se completa al crear cada paquete (frontend, gateway, services/tasks, db)._
+- Emuladores (`firebase.json` en la raíz: Firestore 8085, Auth 9099, sin UI). Usar siempre el proyecto `demo-task-manager` para no tocar `gipsatest-cb903`: `firebase emulators:start --only firestore,auth --project demo-task-manager`.
+- Servicio Go (`sources/services/tasks`, requiere Go en el PATH):
+  - Vet + tests unitarios: `cd sources/services/tasks && go vet ./... && go test ./...` (la integración con Firestore se omite sin `FIRESTORE_EMULATOR_HOST`).
+  - Con integración: `firebase emulators:exec --only firestore --project demo-task-manager "cd sources/services/tasks && go test ./..."`.
+  - Compilar / ejecutar: `cd sources/services/tasks && go build -o bin/server ./cmd/server`; variables `PORT` (8081), `GOOGLE_CLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`.
+- Gateway (`sources/gateway`, Node ESM): `cd sources/gateway && npm install`, tests `npx vitest run`, arranque `npm start`; variables `PORT` (8080), `TASKS_SERVICE_URL` (http://localhost:8081; con `https://` envía el token IAM en `X-Serverless-Authorization`), `CORS_ORIGIN` (lista separada por comas; por defecto `http://localhost:5173`), `GOOGLE_CLOUD_PROJECT`, `FIREBASE_AUTH_EMULATOR_HOST`. Carga `oas/openapi.yaml` con ruta relativa al repo. Límites (AD-10) en `sources/gateway/src/middlewares/rateLimit.js`; `createApp` acepta `limits` y `corsOrigins` para los tests.
+- Imágenes Docker: `docker build -f sources/gateway/Dockerfile .` (contexto = raíz, `.dockerignore` en la raíz) y `docker build -f sources/services/tasks/Dockerfile sources/services/tasks`.
+- Despliegue (`sources/infra/`, ver `sources/infra/README.md`; destino fijo `gipsatest-cb903`/`us-central1`): `sources/infra/deploy.sh [--dry-run] [--skip-firestore]` (variables `MIN_INSTANCES`=1, `MAX_INSTANCES`=3, `CORS_ORIGIN`), bajar a 0 con `MIN_INSTANCES=0 sources/infra/deploy.sh --scale-only`; verificación sin token `sources/infra/verify.sh` (contra local: `GATEWAY_URL=http://localhost:8080 sources/infra/verify.sh --skip-iam`); carga `TOKEN=<id token> [GATEWAY_URL=…] [N=100] node sources/infra/loadtest.mjs`. Requieren `gcloud`, Docker y `firebase login`; nunca desplegar sin confirmación explícita del usuario.
+- Reglas de Firestore (`scripts-db/firestore.rules`): `cd scripts-db && npm install && npm test` (levanta el emulador con `emulators:exec`; con el emulador ya corriendo: `npm run test:running-emulator`).
+- Scripts de datos (`scripts-db/`). Sin `--project` trabajan sobre el emulador de Firestore ya corriendo (`FIRESTORE_EMULATOR_HOST` o `127.0.0.1:8085`, proyecto `demo-task-manager`); con `--project <id>` van al proyecto real sin emulador. **Tocar el proyecto real exige `--project <id>` explícito**. Requisitos: `structure.sh` usa Node y curl (emulador) o Firebase CLI (`--project`); `seed.sh` y `cleanup.sh` usan Go:
+  - Estructura: `scripts-db/structure.sh` carga `scripts-db/firestore.rules` en el emulador (el emulador no usa índices); `scripts-db/structure.sh --project <id>` despliega reglas e índices (`scripts-db/firestore.indexes.json`, referenciado en `firebase.json`).
+  - Semilla: `scripts-db/seed.sh <uid> [--project <id>]` crea 25 tareas de ejemplo con `searchTokens` (usa `sources/services/tasks/cmd/dbtool`).
+  - Limpieza: `scripts-db/cleanup.sh <uid> [--project <id>]` borra todas las tareas de ese uid, sin tocar otros.
+- CI: `.github/workflows/ci.yml` (GitHub Actions) corre el lint del contrato, `vitest` del gateway, `go vet` + `go test` con el emulador de Firestore y las reglas de `scripts-db/`. Con `CI=true`, los tests de integración de Go fallan si falta `FIRESTORE_EMULATOR_HOST`.
+- Logs: gateway (`sources/gateway/src/logger.js`) y Go (`internal/logging`) escriben `severity` y `message` para Cloud Logging.
+- Patrones marcados: `grep -rn "// PATTERN:" sources/gateway/src sources/services/tasks`.
+
+- Front-end (`sources/frontend`): `cd sources/frontend && npm install`; `npm run dev` (Vite, puerto 5173); tests `npx vitest run`; build `npm run build`. Variables (copiar `.env.example` a `.env.local`): `VITE_API_URL` (http://localhost:8080), `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` (`demo-task-manager` en local), `VITE_FIREBASE_APP_ID`, `VITE_AUTH_EMULATOR_HOST` (127.0.0.1:9099).
+- Patrones del front: `grep -rn "// PATTERN:" sources/frontend/src`.

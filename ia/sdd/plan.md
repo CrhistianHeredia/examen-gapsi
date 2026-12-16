@@ -1,0 +1,137 @@
+# Plan técnico — Front-end del Task Manager
+
+> SDD, paso 2 de 3 ([spec](spec.md) → plan → [tasks](tasks.md)). Este documento fija el **cómo**: arquitectura, librerías, estructura de archivos e interfaces. Las tareas ordenadas con sus tests van en `tasks.md`.
+
+**Objetivo:** SPA React que cumple `FE-01…FE-31` y `NF-01…NF-08` del spec hablando solo con el gateway.
+
+**Arquitectura:** Firebase Auth en el cliente da el ID token. Un repositorio HTTP (`tasksRepository`) es la única puerta al gateway. TanStack Query guarda las páginas por filtro (la caché de FE-26/27) y hooks propios exponen lista y mutaciones a componentes presentacionales.
+
+**Spec:** [ia/sdd/spec.md](spec.md) (commit `81f2075`).
+
+## 1. Stack (versiones verificadas en npm el 2026-12-16)
+
+| Paquete | Versión | Para qué |
+|---|---|---|
+| react / react-dom | 19.3.1 | UI |
+| vite / @vitejs/plugin-react | 8.4.4 / 6.3.1 | build y dev server |
+| tailwindcss / @tailwindcss/vite | 4.3.5 | estilos (Tailwind v4, plugin de Vite, sin `tailwind.config.js`) |
+| @fortawesome/fontawesome-svg-core, free-solid-svg-icons, free-brands-svg-icons / react-fontawesome | 7.3.1 / 3.5.0 | iconos (Google, basura, lupa, salir) |
+| firebase | 13.5.1 | Auth con Google (API modular) |
+| @tanstack/react-query | 5.108.7 | `useInfiniteQuery` + caché por filtro |
+| vitest / jsdom | 5.1.2 / 31.3.0 | tests |
+| @testing-library/react / user-event / jest-dom | 16.3.3 / 14.6.15 / 8.0.0 | tests de componentes |
+
+**Lenguaje:** JavaScript (ESM + JSX), igual que el gateway. Sin router: dos vistas (login / tareas) decididas por el estado de auth.
+
+## 2. Decisiones técnicas
+
+| # | Decisión | Por qué |
+|---|---|---|
+| D1 | **TanStack Query** para lista y caché, con `queryKey: ['tasks', q]` (`q = ''` para la lista completa) y `staleTime: Infinity` | `useInfiniteQuery` resuelve cursor, páginas y deduplicación (FE-08/09); la caché por clave es exactamente la caché por filtro (FE-26) y vive solo en memoria (FE-28) |
+| D2 | Mutaciones actualizan la caché a mano con funciones puras (`cacheUpdates.js`) aplicadas con `setQueryData`/`setQueriesData` | FE-27 sin refetch; las funciones puras se prueban sin React |
+| D3 | Reglas de caché al escribir: **crear** → insertar al inicio de `['tasks','']` y `removeQueries` de toda búsqueda; **toggle** → reemplazar la tarea en todas las claves `['tasks', *]`; **borrar / 404** → quitarla de todas | Spec §8 |
+| D4 | Toggle optimista (`onMutate` guarda snapshot, `onError` lo restaura); crear y borrar esperan respuesta | FE-17/18, spec §8 |
+| D5 | `httpClient` reintenta **una vez** ante `401` pidiendo `getIdToken(true)`; si vuelve `401`, llama `onUnauthorized()` → `signOut` + aviso «Tu sesión expiró» | FE-06 |
+| D6 | Errores del gateway → `ApiError {status, title, detail, errors[], retryAfter}`; `errorMessage(err)` produce el texto de FE-30 | Un solo lugar para los mensajes; `429`/`504` ya previstos (spec §7) |
+| D7 | Fecha con `Intl.DateTimeFormat('en-GB', …)` + `formatToParts` → `dd-MMM-yy HH:mm` en la zona del navegador; sin librería de fechas | FE-11; `en-GB` da 24 h y mes corto en inglés |
+| D8 | Validación de búsqueda: `/^[\p{L}\p{N}]{1,50}$/u` sobre el texto recortado; debounce 300 ms | FE-22/23; acepta acentos (el back normaliza) |
+| D9 | Scroll infinito con `IntersectionObserver` sobre un centinela al final; solo pide si `hasNextPage && !isFetchingNextPage && !isError` | FE-08/09/31 sin pedidos duplicados |
+| D10 | Dependencias inyectadas por contexto: `ServicesProvider` entrega `tasksRepository`; los tests montan un repositorio falso | Tests sin red ni Firebase (NF-07) |
+| D11 | Configuración por variables `VITE_*` (`.env.example`); si existe `VITE_AUTH_EMULATOR_HOST` se llama `connectAuthEmulator` | NF-02, NF-08 |
+| D12 | Diálogo de confirmación propio (`role="dialog"`, `aria-modal`, foco al botón Cancelar, `Escape` cancela, foco devuelto al disparador) | NF-05; `<dialog>.showModal` no está completo en jsdom |
+| D13 | `App` llama `queryClient.clear()` cuando `auth.status` pasa a `signedOut` | FE-05; ningún dato de un usuario queda para el siguiente |
+
+## 3. Patrones (NF-06, comentario `// PATTERN:` en el sitio)
+
+| Patrón | Dónde |
+|---|---|
+| Context/Provider | `src/auth/AuthProvider.jsx`, `src/services/ServicesProvider.jsx` |
+| Custom Hooks | `src/tasks/useTasks.js`, `src/tasks/useTaskMutations.js`, `src/hooks/useDebouncedValue.js`, `src/hooks/useInfiniteScroll.js` |
+| Container/Presentational | `src/containers/TasksPage.jsx` (estado y datos) → `src/components/*` (solo props) |
+| Service/Repository | `src/api/tasksRepository.js` sobre `src/api/httpClient.js` |
+
+## 4. Estructura de archivos
+
+```
+sources/frontend/
+  package.json  vite.config.js  index.html  .env.example
+  src/
+    main.jsx                 monta providers: QueryClient → Services → Auth → App
+    App.jsx                  login o TasksPage según auth.status
+    index.css                @import "tailwindcss"
+    config.js                lee y valida VITE_*
+    lib/firebase.js          initializeApp + getAuth (+ emulador)
+    lib/formatDate.js        formatTaskDate(iso) → "16-Dec-26 15:04"
+    lib/searchQuery.js       normalizeSearch(text) → {q, valid}
+    api/ApiError.js          ApiError, errorMessage(err)
+    api/httpClient.js        createHttpClient({baseUrl, getToken, onUnauthorized})
+    api/tasksRepository.js   createTasksRepository(http)
+    services/ServicesProvider.jsx  ServicesContext, useServices()
+    auth/AuthProvider.jsx    AuthContext, useAuth()
+    tasks/queryKeys.js       taskKeys.list(q)
+    tasks/cacheUpdates.js    prependTask, replaceTask, removeTask
+    tasks/useTasks.js        useTasks(q)
+    tasks/useTaskMutations.js useCreateTask, useToggleTask, useDeleteTask
+    hooks/useDebouncedValue.js  hooks/useInfiniteScroll.js
+    containers/TasksPage.jsx
+    components/  LoginScreen  Header  SearchBar  TaskForm  TaskList  TaskItem
+                 ConfirmDialog  Notice  EmptyState  (cada uno .jsx + .test.jsx)
+  test/setup.js              jest-dom, IntersectionObserver falso, TZ=UTC
+```
+
+## 5. Interfaces
+
+```js
+// api/httpClient.js
+createHttpClient({ baseUrl, getToken: (force?: boolean) => Promise<string>, onUnauthorized: () => void })
+  → { request(method, path, { query?, body? }) : Promise<{ status, data, headers }> }   // lanza ApiError
+
+// api/tasksRepository.js
+createTasksRepository(http) → {
+  getMe(): Promise<User>,
+  listTasks({ q?, cursor?, limit? }): Promise<{ items: Task[], nextCursor: string|null }>,
+  createTask({ title, description }): Promise<Task>,
+  updateTask(id, { completed }): Promise<Task>,
+  deleteTask(id): Promise<void>,
+}
+
+// auth/AuthProvider.jsx → useAuth()
+{ status: 'loading'|'signedOut'|'signedIn', user: User|null, expired: boolean,
+  signIn(): Promise<void>, signOut(): Promise<void>, getToken(force?): Promise<string> }
+
+// tasks/useTasks.js
+useTasks(q: string) → { tasks: Task[], fetchNextPage, hasNextPage, isPending, isFetchingNextPage, isError, error, refetch }
+
+// tasks/useTaskMutations.js
+useCreateTask() / useToggleTask() / useDeleteTask()   // mutaciones de TanStack Query con D3/D4
+```
+
+`User` y `Task` son los esquemas de `oas/openapi.yaml`.
+
+## 6. Configuración
+
+`.env.example`: `VITE_API_URL=http://localhost:8080`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID=demo-task-manager`, `VITE_FIREBASE_APP_ID`, `VITE_AUTH_EMULATOR_HOST=127.0.0.1:9099`. En local con el emulador basta un `apiKey` ficticio; la configuración real de la app web de `gipsatest-cb903` se pone al desplegar (Fase 5).
+
+## 7. Global Constraints
+
+- Solo se llama al gateway; nunca a Firestore ni al servicio Go (NF-02).
+- Toda petición lleva `Authorization: Bearer <ID token>`.
+- Formato de fecha exacto `dd-MMM-yy HH:mm`, mes en inglés, zona del navegador.
+- Página de 20; el cursor se reenvía sin interpretarlo (NF-03).
+- Título 1–120 sin solo espacios (se envía recortado); descripción ≤1000.
+- Textos de la UI en español, copiados del spec cuando el spec los fija.
+- ≥2 `// PATTERN:` en `sources/frontend/src` (aquí se marcan 4).
+
+## 8. Review Focus
+
+Casos que el spec implica sin un test propio; cada uno tiene su test en `tasks.md`:
+
+1. **Doble clic en «Agregar»** → una sola tarea creada (botón desactivado mientras la mutación está pendiente).
+2. **El centinela visible mientras ya se carga una página** → una sola petición por página.
+3. **Toggle dos veces seguidas** → el checkbox queda desactivado hasta la respuesta; no hay respuestas fuera de orden.
+4. **Búsqueda con mayúsculas o acentos (`Demó`)** → válida; se envía tal cual y el back normaliza.
+5. **Cambiar de filtro mientras carga el anterior** → la lista muestra solo los resultados del filtro actual.
+
+## 9. Fuera de este plan
+
+Despliegue en Firebase Hosting y configuración real de Firebase (Fase 5); GraphQL (Fase 6).
