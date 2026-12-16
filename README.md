@@ -13,7 +13,7 @@ Gestor de tareas personal. Cada usuario entra con su cuenta de Google y gestiona
 | [`oas/`](oas/) | Contrato [`openapi.yaml`](oas/openapi.yaml), fuente de verdad entre front, gateway y servicio, y esquema GraphQL [`schema.graphql`](oas/schema.graphql) |
 | [`scripts-db/`](scripts-db/) | Reglas e índices de Firestore, sus tests y los scripts de estructura, semilla y limpieza |
 | [`ia/`](ia/) | Evidencia de IA: VibeCoding, BMad, SDD y el [inventario](ia/inventario.md) de agentes, skills, MCP, herramientas y prompts |
-| [`video/`](video/) | Video del proceso de desarrollo |
+| [`video/`](video/) | Video del proceso de desarrollo ([ver en Google Drive](https://drive.google.com/file/d/1aaGVfmF1Sj15pgUC6eIxj50RLo3EuMKy/view?usp=sharing)) |
 
 ## Arquitectura
 
