@@ -405,6 +405,28 @@ it('crear una tarea que coincide con el filtro activo la muestra filtrada')     
 - [ ] **Step 2:** FAIL → **Step 3:** implementar D22–D25 → **Step 4:** PASS de toda la suite y `npm run build`.
 - [ ] **Step 5: Commit** `feat(frontend): búsqueda en el navegador por subcadena`.
 
+### Task 16: Animaciones de alta, check y menú
+
+Enmienda de animaciones (plan §12, D26–D28; spec FE-12, 35–37, NF-11; A28–A30).
+
+**Files:**
+- Modify: `sources/frontend/src/index.css`, `sources/frontend/src/components/TaskItem.jsx`, `TaskList.jsx`, `UserMenu.jsx`, `sources/frontend/src/containers/TasksPage.jsx`
+- Test: `TaskItem.test.jsx`, `UserMenu.test.jsx`, `TasksPage.actions.test.jsx`, `TasksPage.create.test.jsx`
+
+- [ ] **Step 1: Tests que fallan**
+
+```js
+it('tarea completada: el título tiene data-completed="true" y la clase task-strike; al desmarcar, "false"')   // FE-12, A29
+it('al marcar, la casilla recibe la animación check-pop')                                                  // FE-36
+it('las tarjetas cargadas tienen animate-fade-in; tras crear, la nueva tiene animate-task-in')              // FE-35, A28
+it('menú cerrado: panel invisible y aria-hidden, item no enfocable; abierto: visible y flecha rotate-180') // FE-37, A30
+it('las clases de animación van con motion-safe: (o motion-reduce:transition-none)')                      // NF-11
+```
+
+- [ ] **Step 2:** FAIL → **Step 3:** implementar D26–D28 → **Step 4:** PASS de toda la suite y `npm run build`.
+- [ ] **Step 5: Commit** `feat(frontend): animaciones de alta, check y menú de usuario`.
+- [ ] **Step 6:** revisión visual en el navegador (y con «reducir movimiento» del sistema activado).
+
 ## Cobertura del spec
 
 | FE / NF | Tarea |
@@ -425,6 +447,7 @@ it('crear una tarea que coincide con el filtro activo la muestra filtrada')     
 | FE-34 (y FE-04, 05 en el menú) | T14 |
 | NF-10 | T12 |
 | FE-22…27 (enmienda de búsqueda) | T15 |
+| FE-35…37, NF-11 (y FE-12 animado) | T16 |
 
 ## Verificación manual de punta a punta
 
@@ -434,6 +457,6 @@ it('crear una tarea que coincide con el filtro activo la muestra filtrada')     
 4. Crear tarea (título vacío -> error; >120 -> tope), ver fecha `dd-MMM-yy HH:mm`.
 5. Completar/descompletar (tachado), eliminar (diálogo, Escape, Cancelar, Confirmar; foco al encabezado).
 6. Sembrar 25 tareas: scroll infinito carga 20 + 5; volver a un filtro usa caché.
-7. Buscar una palabra (con/sin acentos), texto inválido muestra error, sin resultados muestra EmptyState.
+7. Buscar parte de una palabra («nu» → «Nueva»), con y sin acentos y en la descripción; con más de 20 tareas encuentra coincidencias de páginas aún no cargadas; sin coincidencias muestra «No hay tareas que coincidan con «texto».».
 8. Ancho 360 px y navegación solo con teclado (Tab/Shift+Tab/Enter/Space/Escape).
 9. Cerrar sesión limpia caché; sesión expirada (401) muestra «Tu sesión expiró».

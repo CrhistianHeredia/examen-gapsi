@@ -31,7 +31,7 @@ Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
 - **FE-09 — Fin de la lista:** WHEN `nextCursor` es `null`, la app shall dejar de pedir páginas.
 - **FE-10 — Lista vacía:** IF el usuario no tiene tareas, THEN la app shall mostrar un estado vacío que invita a crear la primera.
 - **FE-11 — Cada tarea muestra:** título, descripción (si no está vacía), estado y fecha de creación como `dd-MMM-yy HH:mm` (`16-Dec-26 15:04`), con mes en inglés y en la zona horaria del navegador.
-- **FE-12 — Completadas:** WHILE una tarea está completada, su título shall verse tachado (`line-through`).
+- **FE-12 — Completadas:** WHILE una tarea está completada, su título shall verse tachado. Al marcarla la línea se dibuja de izquierda a derecha (también en títulos de varias líneas) y al desmarcarla se retira (FE-36).
 
 ### Crear
 - **FE-13 — Formulario:** la app shall ofrecer, dentro del diálogo «Nueva tarea» (FE-33), un formulario con título (obligatorio, 1–120 caracteres, no solo espacios) y descripción (opcional, ≤1000 caracteres), con contador de caracteres.
@@ -69,6 +69,11 @@ Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
 - **FE-33 — Diálogo de alta:** WHEN el usuario pulsa «Agregar tarea» (en la barra o en el estado vacío), la app shall abrir el diálogo modal «Nueva tarea» con el foco en el título. Los errores de la creación (por campo y del gateway: `429`, `5xx`, red) se muestran dentro del diálogo. «Cancelar» o Escape cierran el diálogo y descartan lo escrito; mientras la petición está en curso no se puede cerrar. Al cerrarse, el foco vuelve al botón que lo abrió.
 - **FE-34 — Menú de usuario:** el header shall mostrar un único botón con la foto (o las iniciales si no hay `picture`), el nombre (oculto en pantallas estrechas) y una flecha. WHEN se activa (clic, Enter, Espacio o ↓), shall abrir un menú con el nombre y el correo, un separador y la opción «Cerrar sesión», con el foco en esa opción. Escape lo cierra y devuelve el foco al botón; un clic fuera lo cierra.
 
+### Animaciones (enmienda)
+- **FE-35 — Lista y alta animadas:** WHEN una tarjeta aparece en la lista (primera carga, página siguiente o al cumplir un filtro), shall entrar con un fundido (fade-in, ~200 ms). WHEN se crea una tarea, su tarjeta shall entrar además desplazándose desde arriba (~250 ms).
+- **FE-36 — Check animado:** WHEN el usuario marca o desmarca una tarea, la casilla shall dar un pequeño «pulso» y el tachado del título se dibuja o se retira (~300 ms); el texto pasa a gris con una transición.
+- **FE-37 — Menú animado:** WHEN el menú de usuario se abre o se cierra, el panel shall aparecer y desaparecer con un fundido y una ligera escala desde la esquina del botón (~150 ms), y la flecha del botón gira 180° mientras está abierto.
+
 ## 4. Requisitos no funcionales
 
 - **NF-01 — Stack:** React + Vite + Tailwind + FontAwesome; Firebase Auth (proveedor Google) en el cliente; despliegue en Firebase Hosting.
@@ -79,6 +84,7 @@ Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
 - **NF-06 — Patrones:** ≥2 patrones marcados con `// PATTERN: <Nombre> — <por qué>` (previstos: Custom Hooks, Context/Provider, Container/Presentational, Service/Repository).
 - **NF-07 — Tests:** Vitest + Testing Library cubren los criterios de la sección 6 con el gateway simulado.
 - **NF-10 — Diálogos modales:** mientras un diálogo (alta o confirmación de borrado) está abierto, Tab y Shift+Tab recorren solo sus controles y el resto de la página no es alcanzable.
+- **NF-11 — Movimiento reducido:** con `prefers-reduced-motion: reduce` las animaciones FE-35…37 no se ejecutan (los cambios de estado siguen siendo instantáneos y visibles).
 - **NF-08 — Desarrollo local:** la app funciona contra el gateway local y el emulador de Auth (`demo-task-manager`), sin tocar el proyecto real.
 
 ## 5. Pantallas (boceto)
@@ -94,7 +100,7 @@ Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
 │                    └───────────────────────┘ │
 ├──────────────────────────────────────────────┤
 │ Tus tareas                                   │
-│ [🔍 Buscar una palabra…      ] [+ Agregar tarea]│
+│ [🔍 Buscar tareas…           ] [+ Agregar tarea]│
 │ (error de búsqueda, si lo hay)               │
 │ ┌ [ ] Preparar demo        16-Dec-26 15:04 [🗑]┐│
 │ └     Revisar el flujo de login              ┘│
@@ -145,6 +151,9 @@ Confirmación: «¿Eliminar "Preparar demo"?  [Cancelar] [Eliminar]».
 | A25 | Escape o «Cancelar» en el diálogo | Se cierra sin crear; al reabrir, los campos están vacíos | 33 |
 | A26 | Abrir el menú de usuario | Muestra nombre, correo y «Cerrar sesión»; Escape lo cierra y el foco vuelve al botón | 04, 05, 34 |
 | A27 | Tab dentro de un diálogo abierto | El foco no sale del diálogo | NF-10 |
+| A28 | Cargar la lista, paginar o filtrar; crear una tarea | Las tarjetas aparecen con fade-in; la recién creada además se desliza desde arriba | 35 |
+| A29 | Marcar y desmarcar | El tachado se dibuja y se retira; el estado completado se refleja igual que antes | 12, 36 |
+| A30 | Abrir y cerrar el menú de usuario | Fundido y escala; la flecha gira; con movimiento reducido no hay animación | 37, NF-11 |
 
 ## 7. Dependencias del back-end (resueltas con el contrato 0.4.0)
 

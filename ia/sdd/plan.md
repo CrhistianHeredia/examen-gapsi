@@ -34,7 +34,7 @@
 | D5 | `httpClient` reintenta **una vez** ante `401` pidiendo `getIdToken(true)`; si vuelve `401`, llama `onUnauthorized()` → `signOut` + aviso «Tu sesión expiró» | FE-06 |
 | D6 | Errores del gateway → `ApiError {status, title, detail, errors[], retryAfter}`; `errorMessage(err)` produce el texto de FE-30 | Un solo lugar para los mensajes; `429`/`504` ya previstos (spec §7) |
 | D7 | Fecha con `Intl.DateTimeFormat('en-GB', …)` + `formatToParts` → `dd-MMM-yy HH:mm` en la zona del navegador; sin librería de fechas | FE-11; `en-GB` da 24 h y mes corto en inglés |
-| D8 | Validación de búsqueda: `/^[\p{L}\p{N}]{1,50}$/u` sobre el texto recortado; debounce 300 ms | FE-22/23; acepta acentos (el back normaliza) |
+| D8 | ~~Validación de búsqueda y debounce 300 ms~~ — sustituida por D22–D25 (búsqueda en el navegador, §11) | FE-22…25 |
 | D9 | Scroll infinito con `IntersectionObserver` sobre un centinela al final; solo pide si `hasNextPage && !isFetchingNextPage && !isError` | FE-08/09/31 sin pedidos duplicados |
 | D10 | Dependencias inyectadas por contexto: `ServicesProvider` entrega `tasksRepository`; los tests montan un repositorio falso | Tests sin red ni Firebase (NF-07) |
 | D11 | Configuración por variables `VITE_*` (`.env.example`); si existe `VITE_AUTH_EMULATOR_HOST` se llama `connectAuthEmulator` | NF-02, NF-08 |
@@ -46,7 +46,7 @@
 | Patrón | Dónde |
 |---|---|
 | Context/Provider | `src/auth/AuthProvider.jsx`, `src/services/ServicesProvider.jsx` |
-| Custom Hooks | `src/tasks/useTasks.js`, `src/tasks/useTaskMutations.js`, `src/hooks/useDebouncedValue.js`, `src/hooks/useInfiniteScroll.js` |
+| Custom Hooks | `src/tasks/useTasks.js`, `src/tasks/useTaskMutations.js`, `src/hooks/useInfiniteScroll.js` |
 | Container/Presentational | `src/containers/TasksPage.jsx` (estado y datos) → `src/components/*` (solo props) |
 | Service/Repository | `src/api/tasksRepository.js` sobre `src/api/httpClient.js` |
 
@@ -72,7 +72,7 @@ sources/frontend/
     tasks/cacheUpdates.js    prependTask, replaceTask, removeTask
     tasks/useTasks.js        useTasks(q)
     tasks/useTaskMutations.js useCreateTask, useToggleTask, useDeleteTask
-    hooks/useDebouncedValue.js  hooks/useInfiniteScroll.js
+    hooks/useInfiniteScroll.js
     containers/TasksPage.jsx
     components/  LoginScreen  Header  UserMenu  SearchBar  TaskForm  TaskFormDialog
                  TaskList  TaskItem  Modal  ConfirmDialog  Notice  EmptyState
@@ -166,7 +166,16 @@ Archivos nuevos: `src/components/Modal.jsx`, `src/components/TaskFormDialog.jsx`
 - **D24 — Cargar el resto:** mientras el filtro no está vacío y `hasNextPage`, un efecto llama a `fetchNextPage()` cuando no hay una carga en curso ni error de página (una petición a la vez; con 120 lecturas/min por usuario del gateway alcanza para unas 2400 tareas por minuto). Mientras carga se muestra «Buscando en todas tus tareas…»; un fallo usa el mismo aviso con «Reintentar» de FE-31. Con filtro el centinela del scroll infinito no se usa.
 - **D25 — Limpieza:** `useCreateTask` ya no descarta ni invalida búsquedas (ya no hay claves con `q`); `tasksRepository.listTasks` conserva el parámetro `q` porque es parte del contrato. `EmptyState` muestra «No hay tareas que coincidan con «texto».» con filtro.
 
-## 12. Fuera de este plan
+## 12. Enmienda de animaciones (FE-35…37, NF-11)
+
+Sin librerías nuevas: CSS con Tailwind 4 (`@theme` para `--animate-*` y `@keyframes` en `src/index.css`) y variantes `motion-safe:`/`motion-reduce:` (NF-11).
+
+- **D26 — Lista y alta:** cada `TaskItem` monta con `motion-safe:animate-fade-in` (keyframes `fade-in`: `opacity 0 → 1`, 200 ms `ease-out`); como la animación es de montaje, se ve al cargar, al paginar (solo las tarjetas nuevas) y cuando un filtro hace aparecer una tarjeta, no al hacer toggle. `TasksPage` guarda el id de la última tarea creada (resultado de `mutateAsync`) y lo pasa a `TaskList` → `TaskItem` como `isNew`, que usa en su lugar `motion-safe:animate-task-in` (keyframes `task-in`: `opacity 0 → 1`, `translateY(-8px) → 0`, 250 ms `ease-out`). El id se limpia en `onAnimationEnd`.
+- **D27 — Tachado:** el título deja la clase `line-through` y usa un subrayado-tachado dibujado con `background-image: linear-gradient(currentColor, currentColor)` en `background-position: 0 55%`, `background-repeat: no-repeat`, `box-decoration-break: clone` sobre un `<span>` en línea, con `background-size` de `0% 2px` a `100% 2px` (`transition: background-size 300ms ease-out, color 300ms`). Clase utilitaria `task-strike` en `index.css`; el estado se expresa con `data-completed="true"` (los tests comprueban ese atributo en vez de `line-through`). La casilla añade `motion-safe:animate-check-pop` al cambiar (keyframes `check-pop`: escala 1 → 1.2 → 1, 200 ms).
+- **D28 — Menú:** el panel queda siempre montado mientras se anima: abrir/cerrar alterna `opacity-0 scale-95 pointer-events-none invisible` ↔ `opacity-100 scale-100 visible` con `transition duration-150 ease-out origin-top-right` (al cerrar `ease-in`); para lectores y tests, cerrado lleva `hidden`-equivalente (`invisible` + `aria-hidden`), y el item no es enfocable. La flecha usa `transition-transform` y `rotate-180` cuando `aria-expanded`. Con `motion-reduce:transition-none`.
+
+## 13. Fuera de este plan
+
 
 
 
