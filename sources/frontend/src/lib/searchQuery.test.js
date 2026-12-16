@@ -30,3 +30,10 @@ describe('normalizeSearch minúsculas', () => {
     expect(normalizeSearch(' DEMO ').q).toBe('demo')
   })
 })
+
+describe('normalizeSearch y el pattern del contrato 0.4.0', () => {
+  it('acepta acentos combinados (NFD) y sigue rechazando símbolos', () => {
+    expect(normalizeSearch('café').valid).toBe(true)
+    expect(normalizeSearch('café!').valid).toBe(false)
+  })
+})

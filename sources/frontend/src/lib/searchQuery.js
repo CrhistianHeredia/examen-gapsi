@@ -1,5 +1,6 @@
-// Una sola palabra (letras/números Unicode), 1–50 caracteres; vacío = sin filtro
-const WORD = /^[\p{L}\p{N}]{1,50}$/u
+// Una sola palabra (letras con sus acentos, también combinados, y números), 1–50
+// caracteres; mismo conjunto que el pattern de `q` en oas/openapi.yaml. Vacío = sin filtro
+const WORD = /^[\p{L}\p{M}\p{N}]{1,50}$/u
 
 export function normalizeSearch(text) {
   const trimmed = text.trim()

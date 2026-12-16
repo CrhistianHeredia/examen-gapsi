@@ -88,9 +88,10 @@ Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, S
   - Estructura: `scripts-db/structure.sh` carga `scripts-db/firestore.rules` en el emulador (el emulador no usa índices); `scripts-db/structure.sh --project <id>` despliega reglas e índices (`scripts-db/firestore.indexes.json`, referenciado en `firebase.json`).
   - Semilla: `scripts-db/seed.sh <uid> [--project <id>]` crea 25 tareas de ejemplo con `searchTokens` (usa `sources/services/tasks/cmd/dbtool`).
   - Limpieza: `scripts-db/cleanup.sh <uid> [--project <id>]` borra todas las tareas de ese uid, sin tocar otros.
-- CI: `.github/workflows/ci.yml` (GitHub Actions) corre el lint del contrato, `vitest` del gateway, `go vet` + `go test` con el emulador de Firestore y las reglas de `scripts-db/`. Con `CI=true`, los tests de integración de Go fallan si falta `FIRESTORE_EMULATOR_HOST`.
+- CI: `.github/workflows/ci.yml` (GitHub Actions) corre el lint del contrato, `vitest` del gateway, `vitest` + build del front, `go vet` + `go test` con el emulador de Firestore y las reglas de `scripts-db/`. Con `CI=true`, los tests de integración de Go fallan si falta `FIRESTORE_EMULATOR_HOST`.
 - Logs: gateway (`sources/gateway/src/logger.js`) y Go (`internal/logging`) escriben `severity` y `message` para Cloud Logging.
 - Patrones marcados: `grep -rn "// PATTERN:" sources/gateway/src sources/services/tasks`.
 
 - Front-end (`sources/frontend`): `cd sources/frontend && npm install`; `npm run dev` (Vite, puerto 5173); tests `npx vitest run`; build `npm run build`. Variables (copiar `.env.example` a `.env.local`): `VITE_API_URL` (http://localhost:8080), `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` (`demo-task-manager` en local), `VITE_FIREBASE_APP_ID`, `VITE_AUTH_EMULATOR_HOST` (127.0.0.1:9099).
 - Patrones del front: `grep -rn "// PATTERN:" sources/frontend/src`.
+- Hosting del front (`firebase.json` → `sources/frontend/dist`, NF-09): `cd sources/frontend && npm run build` con `.env.production.local` (gateway de Cloud Run y Web App real; ver `.env.example`) y `firebase deploy --only hosting --project gipsatest-cb903`; nunca sin confirmación explícita del usuario.
