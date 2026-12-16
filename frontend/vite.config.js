@@ -7,6 +7,11 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./test/setup.js'],
-    env: { TZ: 'UTC' },
+    env: {
+      TZ: 'UTC',
+      VITE_API_URL: 'http://localhost:8080',
+      VITE_FIREBASE_API_KEY: 'test-key',
+      VITE_FIREBASE_PROJECT_ID: 'demo-task-manager',
+    },
   },
 })
