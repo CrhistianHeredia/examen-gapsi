@@ -1,0 +1,400 @@
+openapi: 3.1.0
+info:
+  title: Task Manager API
+  version: 0.4.0
+  description: |
+    API pública del Task Manager, expuesta por el API Gateway (Node.js).
+    El gateway verifica el ID token de Firebase (Google SSO) y orquesta las
+    llamadas al servicio de tareas (Go). Cada usuario solo accede a sus tareas.
+
+    Límites: el gateway limita las peticiones por IP y, en `/tasks`, por
+    usuario. Al superarlos responde `429` con los headers `RateLimit` y
+    `Retry-After`. Si el servicio de tareas no responde en 5 s, responde `504`.
+servers:
+  - url: http://localhost:8080
+    description: Gateway local
+tags:
+  - name: users
+    description: Datos del usuario autenticado
+  - name: tasks
+    description: Gestión de tareas del usuario autenticado
+security:
+  - bearerAuth: []
+paths:
+  /me:
+    get:
+      tags: [users]
+      operationId: getMe
+      summary: Obtener el usuario autenticado
+      description: Datos de la cuenta de Google usada para iniciar sesión (para el header).
+      responses:
+        '200':
+          description: Usuario autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /tasks:
+    get:
+      tags: [tasks]
+      operationId: listTasks
+      summary: Listar tareas paginadas
+      description: |
+        Devuelve las tareas del usuario ordenadas por `createdAt` descendente.
+        Paginado por cursor: enviar `nextCursor` de la respuesta anterior para
+        obtener la página siguiente. `nextCursor` es `null` en la última página.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Query'
+      responses:
+        '200':
+          description: Página de tareas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+    post:
+      tags: [tasks]
+      operationId: createTask
+      summary: Crear una tarea
+      description: El `id` y `createdAt` los asigna el sistema.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+      responses:
+        '201':
+          description: Tarea creada
+          headers:
+            Location:
+              description: URL de la tarea creada
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /tasks/{taskId}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    patch:
+      tags: [tasks]
+      operationId: updateTask
+      summary: Marcar o desmarcar una tarea como completada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskUpdate'
+      responses:
+        '200':
+          description: Tarea actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+    delete:
+      tags: [tasks]
+      operationId: deleteTask
+      summary: Eliminar una tarea
+      responses:
+        '204':
+          description: Tarea eliminada
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: ID token de Firebase Authentication (proveedor Google).
+  parameters:
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      description: ID de la tarea (ID de documento de Firestore).
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Tamaño de página.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Cursor opaco devuelto como `nextCursor` en la página anterior.
+      schema:
+        type: string
+    Query:
+      name: q
+      in: query
+      required: false
+      description: |
+        Filtro de texto: una palabra que debe aparecer completa en el título o
+        la descripción. No distingue mayúsculas ni acentos. No es búsqueda por
+        subcadena. Solo letras y dígitos (Unicode, con sus acentos); sin
+        espacios ni símbolos.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 50
+        pattern: '^[\p{L}\p{M}\p{N}]+$'
+  responses:
+    BadRequest:
+      description: Petición inválida (validación)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Token ausente, inválido o expirado
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: La tarea no existe o no pertenece al usuario
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Se superó el límite de peticiones (por IP o por usuario)
+      headers:
+        RateLimit:
+          $ref: '#/components/headers/RateLimit'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            limite:
+              value:
+                type: about:blank
+                title: Too Many Requests
+                status: 429
+                detail: Se superó el límite de peticiones; reintenta más tarde
+    InternalError:
+      description: Error inesperado
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    GatewayTimeout:
+      description: El servicio de tareas no respondió en 5 s
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            timeout:
+              value:
+                type: about:blank
+                title: Gateway Timeout
+                status: 504
+                detail: El servicio de tareas no respondió a tiempo
+  headers:
+    RateLimit:
+      description: |
+        Cuota restante de la política aplicada (draft IETF `RateLimit` header
+        fields), por ejemplo `"por-usuario";r=0;t=42`: `r` peticiones
+        restantes y `t` segundos hasta que se renueva.
+      schema:
+        type: string
+    RetryAfter:
+      description: Segundos que hay que esperar antes de reintentar (RFC 9110).
+      schema:
+        type: integer
+        minimum: 0
+  schemas:
+    User:
+      type: object
+      required: [uid, name, email]
+      properties:
+        uid:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        picture:
+          type: string
+          format: uri
+      examples:
+        - uid: 2b9XyQ8rT1uVwZ
+          name: Ana Pérez
+          email: ana.perez@gmail.com
+    Task:
+      type: object
+      required: [id, title, description, completed, createdAt]
+      properties:
+        id:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 1000
+          description: Cadena vacía si no se indicó.
+        completed:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Instante UTC (RFC 3339). El front lo formatea en la zona del navegador.
+      examples:
+        - id: 7hQ2kLmN9pXyZ01aBcDe
+          title: Preparar demo
+          description: Revisar el flujo de login antes de la presentación
+          completed: false
+          createdAt: '2026-12-16T15:04:05Z'
+    TaskCreate:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '\S'
+          description: No puede ser solo espacios.
+        description:
+          type: string
+          maxLength: 1000
+          default: ''
+    TaskUpdate:
+      type: object
+      additionalProperties: false
+      required: [completed]
+      properties:
+        completed:
+          type: boolean
+    TaskPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Task'
+        nextCursor:
+          type: [string, 'null']
+          description: Cursor de la siguiente página; `null` si no hay más.
+      examples:
+        - items:
+            - id: 7hQ2kLmN9pXyZ01aBcDe
+              title: Preparar demo
+              description: ''
+              completed: true
+              createdAt: '2026-12-16T15:04:05Z'
+          nextCursor: eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTE2VDE1OjA0OjA1WiIsImlkIjoiN2hRMiJ9
+    Problem:
+      type: object
+      description: Error en formato RFC 9457 (Problem Details).
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          description: Detalle por campo en errores de validación.
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+      examples:
+        - type: about:blank
+          title: Bad Request
+          status: 400
+          detail: La petición contiene campos inválidos
+          errors:
+            - field: title
+              message: debe tener entre 1 y 120 caracteres
