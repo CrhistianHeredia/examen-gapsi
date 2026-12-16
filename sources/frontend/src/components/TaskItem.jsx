@@ -1,22 +1,42 @@
+import { useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faTrash } from '@fortawesome/free-solid-svg-icons'
 import { formatTaskDate } from '../lib/formatDate.js'
 
-export default function TaskItem({ task, onToggle, onDelete, toggling = false }) {
+export default function TaskItem({ task, onToggle, onDelete, toggling = false, isNew = false, onAnimationEnd }) {
+  // El pulso solo tras una acción del usuario (no al montar tareas ya completadas)
+  const [popping, setPopping] = useState(false)
   const { title, description, completed, createdAt } = task
   return (
-    <li className="flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3">
+    <li
+      onAnimationEnd={(e) => {
+        // Las animaciones de la casilla también burbujean hasta aquí
+        if (e.target === e.currentTarget) onAnimationEnd?.(task.id)
+      }}
+      className={`flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3 ${
+        isNew ? 'motion-safe:animate-task-in' : 'motion-safe:animate-fade-in'
+      }`}
+    >
       <input
         type="checkbox"
         aria-label={`Completar «${title}»`}
         checked={completed}
         disabled={!onToggle || toggling}
-        onChange={() => onToggle?.(task)}
-        className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed"
+        onChange={() => {
+          setPopping(true)
+          onToggle?.(task)
+        }}
+        onAnimationEnd={() => setPopping(false)}
+        className={`mt-1 h-5 w-5 shrink-0 cursor-pointer accent-slate-800 ${popping ? 'motion-safe:animate-check-pop' : ''} focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed`}
       />
       <div className="min-w-0 flex-1">
-        <p className={`break-words font-medium ${completed ? 'text-slate-500 line-through' : 'text-slate-900'}`}>
-          {title}
+        <p className="break-words font-medium">
+          <span
+            data-completed={completed ? 'true' : 'false'}
+            className={`task-strike ${completed ? 'text-slate-500' : 'text-slate-900'}`}
+          >
+            {title}
+          </span>
         </p>
         {description && (
           <p className={`mt-0.5 break-words text-sm ${completed ? 'text-slate-400' : 'text-slate-600'}`}>

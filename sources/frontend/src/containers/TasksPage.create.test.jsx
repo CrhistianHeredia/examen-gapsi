@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { screen, within, waitFor } from '@testing-library/react'
+import { screen, within, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import TasksPage from './TasksPage.jsx'
 import { renderWithProviders } from '../../test/renderWithProviders.jsx'
@@ -13,6 +13,9 @@ const submit = async (title = 'Nueva') => {
   await userEvent.type(screen.getByLabelText('Título'), title)
   await userEvent.click(screen.getByRole('button', { name: 'Agregar' }))
 }
+
+// jsdom: React escucha la variante con prefijo de animationend
+const animationEnd = (el) => fireEvent(el, new Event('webkitAnimationEnd', { bubbles: true }))
 
 describe('alta de tareas en diálogo', () => {
   it('la pantalla no muestra el formulario; el botón «Agregar tarea» está en la fila del buscador', async () => {
@@ -176,5 +179,20 @@ describe('alta de tareas en diálogo', () => {
     await open()
     await submit()
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Solicitud inválida')
+  })
+
+  it('las tarjetas cargadas tienen fade-in; tras crear, la nueva tiene task-in', async () => {
+    const createTask = vi.fn().mockResolvedValue(created)
+    renderWithProviders(<TasksPage />, { repository: { listTasks: listTasks(), createTask } })
+    await screen.findByText('Vieja')
+    expect(screen.getAllByRole('listitem')[0]).toHaveClass('motion-safe:animate-fade-in')
+    await open()
+    await submit()
+    await screen.findByText('Nueva')
+    const [nueva, vieja] = screen.getAllByRole('listitem')
+    expect(nueva).toHaveClass('motion-safe:animate-task-in')
+    expect(vieja).toHaveClass('motion-safe:animate-fade-in')
+    animationEnd(nueva)
+    expect(screen.getAllByRole('listitem')[0]).toHaveClass('motion-safe:animate-fade-in')
   })
 })

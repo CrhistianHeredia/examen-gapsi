@@ -128,4 +128,26 @@ describe('UserMenu', () => {
     render(<UserMenu person={{ name: '𝒜na', email: 'a@x.test' }} onSignOut={vi.fn()} />)
     expect(screen.getByRole('button')).toHaveTextContent('𝒜')
   })
+
+  it('cerrado: panel invisible, aria-hidden y item no enfocable; abierto: visible y flecha rotate-180', async () => {
+    const { trigger } = setup()
+    const panel = document.querySelector('[role="menu"]')
+    expect(panel).toHaveAttribute('aria-hidden', 'true')
+    expect(panel).toHaveClass('invisible', 'opacity-0', 'pointer-events-none')
+    expect(panel.querySelector('[role="menuitem"]')).toHaveAttribute('tabindex', '-1')
+    const arrow = trigger.querySelector('svg[data-icon="chevron-down"]')
+    expect(arrow).not.toHaveClass('rotate-180')
+    await userEvent.click(trigger)
+    expect(panel).not.toHaveAttribute('aria-hidden', 'true')
+    expect(panel).toHaveClass('visible', 'opacity-100')
+    expect(panel).not.toHaveClass('invisible')
+    expect(arrow).toHaveClass('rotate-180')
+  })
+
+  it('las transiciones del menú son motion-safe', () => {
+    const { trigger } = setup()
+    const panel = document.querySelector('[role="menu"]')
+    expect(panel.className).toMatch(/motion-reduce:transition-none/)
+    expect(trigger.querySelector('svg').className.baseVal).toMatch(/motion-reduce:transition-none/)
+  })
 })

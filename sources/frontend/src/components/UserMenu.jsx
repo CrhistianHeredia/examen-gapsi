@@ -62,7 +62,7 @@ export default function UserMenu({ person, onSignOut }) {
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-controls={open ? id : undefined}
+        aria-controls={id}
         aria-label={label}
         onClick={() => setOpen((v) => !v)}
         className="inline-flex items-center gap-2 rounded-full border border-slate-300 py-1 pl-1 pr-3 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
@@ -80,36 +80,42 @@ export default function UserMenu({ person, onSignOut }) {
         <span className="hidden max-w-40 truncate sm:inline" aria-hidden="true">
           {person.name}
         </span>
-        <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" className="text-xs text-slate-500" />
+        <FontAwesomeIcon
+          icon={faChevronDown}
+          aria-hidden="true"
+          className={`text-xs text-slate-500 transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+        />
       </button>
-      {open && (
-        <div
-          id={id}
-          role="menu"
-          aria-label="Menú de usuario"
-          className="absolute right-0 z-20 mt-2 w-64 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
-        >
-          <div id={identityId} role="none" className="px-3 py-2 text-sm leading-tight">
-            <p className="break-words font-medium text-slate-900">{person.name}</p>
-            <p className="break-all text-slate-600">{person.email}</p>
-          </div>
-          <hr role="separator" className="my-1 border-slate-200" />
-          <button
-            ref={itemRef}
-            type="button"
-            role="menuitem"
-            aria-describedby={identityId}
-            onClick={() => {
-              setOpen(false)
-              onSignOut()
-            }}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-slate-500"
-          >
-            <FontAwesomeIcon icon={faRightFromBracket} aria-hidden="true" />
-            Cerrar sesión
-          </button>
+      <div
+        id={id}
+        role="menu"
+        aria-label="Menú de usuario"
+        aria-hidden={!open}
+        className={`absolute right-0 z-20 mt-2 w-64 origin-top-right rounded-lg border border-slate-200 bg-white py-1 shadow-lg transition duration-150 motion-reduce:transition-none ${
+          open ? 'visible scale-100 opacity-100 ease-out' : 'pointer-events-none invisible scale-95 opacity-0 ease-in'
+        }`}
+      >
+        <div id={identityId} role="none" className="px-3 py-2 text-sm leading-tight">
+          <p className="break-words font-medium text-slate-900">{person.name}</p>
+          <p className="break-all text-slate-600">{person.email}</p>
         </div>
-      )}
+        <hr role="separator" className="my-1 border-slate-200" />
+        <button
+          ref={itemRef}
+          type="button"
+          role="menuitem"
+          tabIndex={open ? 0 : -1}
+          aria-describedby={identityId}
+          onClick={() => {
+            setOpen(false)
+            onSignOut()
+          }}
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-slate-500"
+        >
+          <FontAwesomeIcon icon={faRightFromBracket} aria-hidden="true" />
+          Cerrar sesión
+        </button>
+      </div>
     </div>
   )
 }

@@ -22,7 +22,7 @@ describe('TasksPage completar', () => {
     renderWithProviders(<TasksPage />, { repository: { listTasks: list(task('a')), updateTask } })
     await userEvent.click(await check('a'))
     expect(updateTask).toHaveBeenCalledWith('a', { completed: true })
-    expect(screen.getByText('Tarea a')).toHaveClass('line-through')
+    expect(screen.getByText('Tarea a')).toHaveAttribute('data-completed', 'true')
     expect(screen.getByRole('checkbox', { name: 'Completar «Tarea a»' })).toBeChecked()
   })
 
@@ -32,7 +32,7 @@ describe('TasksPage completar', () => {
     await userEvent.click(await check('a'))
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo conectar con el servidor')
     expect(screen.getByRole('checkbox', { name: 'Completar «Tarea a»' })).not.toBeChecked()
-    expect(screen.getByText('Tarea a')).not.toHaveClass('line-through')
+    expect(screen.getByText('Tarea a')).toHaveAttribute('data-completed', 'false')
     await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })

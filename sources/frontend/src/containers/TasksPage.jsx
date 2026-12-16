@@ -45,6 +45,8 @@ export default function TasksPage() {
       ? errorMessage(create.error)
       : undefined
   const [creating, setCreating] = useState(false)
+  // D26: la tarea recién creada entra deslizándose; el id se limpia al terminar la animación
+  const [newTaskId, setNewTaskId] = useState(null)
   // Al abrir y al cerrar se limpia la mutación para no arrastrar errores anteriores
   const openCreate = () => {
     create.reset()
@@ -56,7 +58,8 @@ export default function TasksPage() {
   }
   // Resuelve → cerrar; rechaza → sigue abierto con el error (TaskForm lo captura)
   const submitCreate = async (values) => {
-    await create.mutateAsync(values)
+    const task = await create.mutateAsync(values)
+    setNewTaskId(task?.id ?? null)
     closeCreate()
     setAddFocusTick((n) => n + 1)
   }
@@ -181,7 +184,14 @@ export default function TasksPage() {
             <Notice kind="error" message={errorMessage(error)} onRetry={() => refetch()} />
           </div>
         )}
-        <TaskList tasks={tasks} onToggle={onToggle} onDelete={openDelete} togglingIds={togglingIds} />
+        <TaskList
+          tasks={tasks}
+          onToggle={onToggle}
+          onDelete={openDelete}
+          togglingIds={togglingIds}
+          newTaskId={newTaskId}
+          onNewSeen={(id) => setNewTaskId((cur) => (cur === id ? null : cur))}
+        />
         {!filtering && isFetchingNextPage && <p role="status" className="py-4 text-center text-slate-600">Cargando más…</p>}
         {filtering && searchingRest && (
           <p role="status" className="py-4 text-center text-slate-600">Buscando en todas tus tareas…</p>
