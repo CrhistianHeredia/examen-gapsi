@@ -299,3 +299,15 @@ it('cambiar de filtro durante la carga muestra solo el filtro actual') // Review
 | NF-04, 05 | T8, T10 |
 | NF-06 | T3, T4, T6, T9; comprobado en T10 |
 | NF-07 | todas |
+
+## Verificación manual de punta a punta (pendiente de integración con el back-end)
+
+1. `firebase emulators:start --only firestore,auth --project demo-task-manager`; levantar servicio Go y gateway (8080).
+2. `frontend/.env.local` desde `.env.example`; `npm run dev`.
+3. Login con usuario del emulador de Auth; verificar header (nombre/email/foto) y «Cerrar sesión».
+4. Crear tarea (título vacío -> error; >120 -> tope), ver fecha `dd-MMM-yy HH:mm`.
+5. Completar/descompletar (tachado), eliminar (diálogo, Escape, Cancelar, Confirmar; foco al encabezado).
+6. Sembrar 25 tareas: scroll infinito carga 20 + 5; volver a un filtro usa caché.
+7. Buscar una palabra (con/sin acentos), texto inválido muestra error, sin resultados muestra EmptyState.
+8. Ancho 360 px y navegación solo con teclado (Tab/Shift+Tab/Enter/Space/Escape).
+9. Cerrar sesión limpia caché; sesión expirada (401) muestra «Tu sesión expiró».
