@@ -1,0 +1,96 @@
+import { useRef, useState } from 'react'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faPlus } from '@fortawesome/free-solid-svg-icons'
+
+const TITLE_MAX = 120
+const DESCRIPTION_MAX = 1000
+
+// Presentacional: formulario controlado; el padre decide qué hacer con onSubmit
+export default function TaskForm({ onSubmit, pending = false, fieldErrors = {} }) {
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [emptyTitle, setEmptyTitle] = useState(false)
+  const submitting = useRef(false)
+
+  const titleError = emptyTitle ? 'El título es obligatorio' : fieldErrors.title
+  const descriptionError = fieldErrors.description
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    // Guarda síncrona: isPending llega tarde y un doble clic enviaría dos veces
+    if (submitting.current) return
+    if (!title.trim()) {
+      setEmptyTitle(true)
+      return
+    }
+    submitting.current = true
+    try {
+      await onSubmit({ title: title.trim(), description })
+      setTitle('')
+      setDescription('')
+    } catch {
+      // se conservan los valores; el padre muestra el error
+    } finally {
+      submitting.current = false
+    }
+  }
+
+  const field =
+    'w-full rounded-md border bg-white px-3 py-2 text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500'
+  const border = (err) => (err ? 'border-red-500' : 'border-slate-300')
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="mb-6 flex flex-col gap-3">
+      <div>
+        <label htmlFor="task-title" className="mb-1 block text-sm font-medium text-slate-800">
+          Título
+        </label>
+        <input
+          id="task-title"
+          type="text"
+          required
+          maxLength={TITLE_MAX}
+          value={title}
+          onChange={(e) => {
+            setTitle(e.target.value)
+            setEmptyTitle(false)
+          }}
+          aria-invalid={titleError ? 'true' : undefined}
+          aria-describedby="task-title-help"
+          className={`${field} ${border(titleError)}`}
+        />
+        <div id="task-title-help" className="mt-1 flex justify-between gap-2 text-sm">
+          <span className="text-red-700">{titleError}</span>
+          <span className="text-slate-600">{`${title.length}/${TITLE_MAX}`}</span>
+        </div>
+      </div>
+      <div>
+        <label htmlFor="task-description" className="mb-1 block text-sm font-medium text-slate-800">
+          Descripción
+        </label>
+        <textarea
+          id="task-description"
+          rows={3}
+          maxLength={DESCRIPTION_MAX}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          aria-invalid={descriptionError ? 'true' : undefined}
+          aria-describedby="task-description-help"
+          className={`${field} ${border(descriptionError)}`}
+        />
+        <div id="task-description-help" className="mt-1 flex justify-between gap-2 text-sm">
+          <span className="text-red-700">{descriptionError}</span>
+          <span className="text-slate-600">{`${description.length}/${DESCRIPTION_MAX}`}</span>
+        </div>
+      </div>
+      <button
+        type="submit"
+        disabled={pending}
+        className="inline-flex items-center gap-2 self-start rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 disabled:opacity-60"
+      >
+        <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
+        Agregar
+      </button>
+    </form>
+  )
+}

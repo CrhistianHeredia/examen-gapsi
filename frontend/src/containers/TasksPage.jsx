@@ -4,6 +4,8 @@ import { errorMessage } from '../api/ApiError.js'
 import TaskList from '../components/TaskList.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import Notice from '../components/Notice.jsx'
+import TaskForm from '../components/TaskForm.jsx'
+import { useCreateTask } from '../tasks/useTaskMutations.js'
 
 // PATTERN: Container/Presentational — datos y estado aquí; components/ solo recibe props
 export default function TasksPage() {
@@ -19,6 +21,14 @@ export default function TasksPage() {
     error,
     refetch,
   } = useTasks(q)
+
+  const create = useCreateTask()
+  // 400: errores por campo (el primero de cada uno); otros errores: aviso general
+  const isValidation = create.error?.status === 400
+  const fieldErrors = {}
+  if (isValidation) {
+    for (const { field, message } of create.error.errors ?? []) fieldErrors[field] ??= message
+  }
 
   // D9: el centinela solo pide mientras hay más páginas y no hay carga ni error en curso
   const sentinelRef = useInfiniteScroll({
@@ -51,6 +61,12 @@ export default function TasksPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
       <h1 className="mb-4 text-xl font-semibold text-slate-900">Tus tareas</h1>
+      <TaskForm onSubmit={(v) => create.mutateAsync(v)} pending={create.isPending} fieldErrors={fieldErrors} />
+      {create.isError && !isValidation && (
+        <div className="mb-4">
+          <Notice kind="error" message={errorMessage(create.error)} onClose={create.reset} />
+        </div>
+      )}
       {body}
     </main>
   )
