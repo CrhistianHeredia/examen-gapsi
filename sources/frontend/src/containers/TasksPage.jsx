@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTasks } from '../tasks/useTasks.js'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll.js'
 import { errorMessage } from '../api/ApiError.js'
@@ -9,24 +9,18 @@ import TaskFormDialog from '../components/TaskFormDialog.jsx'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlus } from '@fortawesome/free-solid-svg-icons'
 import SearchBar from '../components/SearchBar.jsx'
-import { useDebouncedValue } from '../hooks/useDebouncedValue.js'
-import { normalizeSearch } from '../lib/searchQuery.js'
+import { matchesSearch } from '../lib/searchQuery.js'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import { useCreateTask, useToggleTask, useDeleteTask } from '../tasks/useTaskMutations.js'
-
-const SEARCH_ERROR = 'Busca una sola palabra (letras y números)'
 
 // PATTERN: Container/Presentational — datos y estado aquí; components/ solo recibe props
 export default function TasksPage() {
   const [text, setText] = useState('')
-  const debounced = useDebouncedValue(text, 300)
-  const { q, valid } = normalizeSearch(debounced)
-  // Si el texto es inválido se sigue mostrando el último filtro válido, sin pedir nada
-  const [lastValidQ, setLastValidQ] = useState('')
-  if (valid && q !== lastValidQ) setLastValidQ(q)
-  const activeQ = valid ? q : lastValidQ
+  // D22: una sola caché (lista completa); el filtro se aplica en el navegador al instante
+  const filter = text.trim()
+  const filtering = filter !== ''
   const {
-    tasks,
+    tasks: allTasks,
     fetchNextPage,
     hasNextPage,
     isPending,
@@ -35,7 +29,7 @@ export default function TasksPage() {
     isError,
     error,
     refetch,
-  } = useTasks(activeQ)
+  } = useTasks('')
 
   const create = useCreateTask()
   // 400: errores por campo (el primero de cada uno); otros errores: aviso general
@@ -134,19 +128,42 @@ export default function TasksPage() {
     if (gone) setHeadingFocusTick((n) => n + 1)
   }
 
-  // D9: el centinela solo pide mientras hay más páginas y no hay carga ni error en curso
+  const tasks = useMemo(
+    () => (filtering ? allTasks.filter((t) => matchesSearch(t, filter)) : allTasks),
+    [allTasks, filter, filtering],
+  )
+
+  // D24: con filtro se cargan las páginas restantes, una a la vez; un error detiene la carga
+  // hasta que el usuario pulse «Reintentar»
+  const searchingRest = filtering && Boolean(hasNextPage) && !isFetchNextPageError
+  useEffect(() => {
+    if (searchingRest && !isFetchingNextPage) fetchNextPage()
+  }, [searchingRest, isFetchingNextPage, fetchNextPage])
+
+  // D9: el centinela solo pide mientras hay más páginas y no hay carga ni error en curso;
+  // con filtro lo reemplaza la carga automática de arriba
   const sentinelRef = useInfiniteScroll({
     onLoadMore: fetchNextPage,
-    enabled: Boolean(hasNextPage) && !isFetchingNextPage && !isFetchNextPageError,
+    enabled: !filtering && Boolean(hasNextPage) && !isFetchingNextPage && !isFetchNextPageError,
   })
+
+  const retryNextPage = (
+    <div className="pt-3">
+      <Notice kind="error" message={errorMessage(error)} onRetry={() => fetchNextPage()} />
+    </div>
+  )
 
   let body
   if (isPending) {
     body = <p className="py-6 text-center text-slate-600">Cargando…</p>
-  } else if (isError && !isFetchNextPageError && tasks.length === 0) {
+  } else if (isError && !isFetchNextPageError && allTasks.length === 0) {
     body = <Notice kind="error" message={errorMessage(error)} onRetry={refetch} />
+  } else if (tasks.length === 0 && searchingRest) {
+    body = <p className="py-6 text-center text-slate-600">Buscando en todas tus tareas…</p>
+  } else if (tasks.length === 0 && isFetchNextPageError && filtering) {
+    body = retryNextPage
   } else if (tasks.length === 0) {
-    body = <EmptyState q={activeQ || undefined} onCreate={openCreate} />
+    body = <EmptyState q={filtering ? filter : undefined} onCreate={openCreate} />
   } else {
     body = (
       <>
@@ -156,13 +173,12 @@ export default function TasksPage() {
           </div>
         )}
         <TaskList tasks={tasks} onToggle={onToggle} onDelete={openDelete} togglingIds={togglingIds} />
-        {isFetchingNextPage && <p className="py-4 text-center text-slate-600">Cargando más…</p>}
-        {isFetchNextPageError && (
-          <div className="pt-3">
-            <Notice kind="error" message={errorMessage(error)} onRetry={() => fetchNextPage()} />
-          </div>
+        {!filtering && isFetchingNextPage && <p className="py-4 text-center text-slate-600">Cargando más…</p>}
+        {filtering && searchingRest && (
+          <p className="py-4 text-center text-slate-600">Buscando en todas tus tareas…</p>
         )}
-        <div ref={sentinelRef} aria-hidden="true" className="h-1" />
+        {isFetchNextPageError && retryNextPage}
+        {!filtering && <div ref={sentinelRef} aria-hidden="true" className="h-1" />}
       </>
     )
   }
@@ -171,7 +187,7 @@ export default function TasksPage() {
     <main className="mx-auto max-w-3xl px-4 py-6">
       <h1 ref={headingRef} tabIndex={-1} className="mb-4 text-xl font-semibold text-slate-900 focus:outline-none">Tus tareas</h1>
       <div className="mb-4 flex items-start gap-2">
-        <SearchBar value={text} onChange={setText} error={valid ? undefined : SEARCH_ERROR} />
+        <SearchBar value={text} onChange={setText} />
         <button
           ref={addRef}
           type="button"

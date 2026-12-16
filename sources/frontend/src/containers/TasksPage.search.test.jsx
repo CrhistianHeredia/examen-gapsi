@@ -1,103 +1,138 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, act } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import TasksPage from './TasksPage.jsx'
 import { renderWithProviders } from '../../test/renderWithProviders.jsx'
+import { ApiError } from '../api/ApiError.js'
 
-const task = (id, title) => ({ id, title, description: '', completed: false, createdAt: '2026-12-16T10:00:00' })
-const all = { items: [task('1', 'Todas uno')], nextCursor: null }
-const demo = { items: [task('2', 'Resultado demo')], nextCursor: null }
-const MSG = 'Busca una sola palabra (letras y números)'
-
-let user
-beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+const task = (id, title, description = '') => ({
+  id,
+  title,
+  description,
+  completed: false,
+  createdAt: '2026-12-16T10:00:00',
 })
-afterEach(() => vi.useRealTimers())
-
-const advance = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
 const box = () => screen.getByLabelText('Buscar tareas')
-const repo = (byQ) => ({ listTasks: vi.fn(({ q }) => Promise.resolve(byQ[q] ?? { items: [], nextCursor: null })) })
 
-describe('TasksPage búsqueda', () => {
-  it('«demo» pide ?q=demo una sola vez tras 300 ms', async () => {
-    const repository = repo({ '': all, demo })
-    renderWithProviders(<TasksPage />, { repository })
-    await screen.findByText('Todas uno')
-    await user.type(box(), 'demo')
-    await advance(100)
-    expect(repository.listTasks).not.toHaveBeenCalledWith({ q: 'demo', cursor: undefined })
-    await advance(300)
-    expect(await screen.findByText('Resultado demo')).toBeInTheDocument()
-    expect(repository.listTasks.mock.calls.filter(([a]) => a.q === 'demo')).toHaveLength(1)
-  })
-
-  it.each(['pan dulce', 'pan-dulce'])('«%s» avisa y no pide nada', async (text) => {
-    const repository = repo({ '': all })
-    renderWithProviders(<TasksPage />, { repository })
-    await screen.findByText('Todas uno')
-    await user.type(box(), text)
-    expect(screen.queryByText(MSG)).not.toBeInTheDocument() // sin parpadeo mientras escribe
-    await advance(400)
-    expect(screen.getByText(MSG)).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent(MSG)
-    expect(box()).toHaveAttribute('aria-invalid', 'true')
-    expect(repository.listTasks).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('Todas uno')).toBeInTheDocument()
-  })
-
-  it('«Demó» se envía en minúsculas conservando el acento', async () => {
-    const repository = repo({ '': all })
-    renderWithProviders(<TasksPage />, { repository })
-    await screen.findByText('Todas uno')
-    await user.type(box(), 'Demó')
-    await advance(400)
-    expect(repository.listTasks).toHaveBeenCalledWith({ q: 'demó', cursor: undefined })
-  })
-
-  it('demo → vacío → demo: la segunda vez no hay petición', async () => {
-    const repository = repo({ '': all, demo })
-    renderWithProviders(<TasksPage />, { repository })
-    await screen.findByText('Todas uno')
-    await user.type(box(), 'demo')
-    await advance(400)
-    await screen.findByText('Resultado demo')
-    await user.clear(box())
-    await advance(400)
-    expect(await screen.findByText('Todas uno')).toBeInTheDocument()
-    await user.type(box(), 'demo')
-    await advance(400)
-    expect(await screen.findByText('Resultado demo')).toBeInTheDocument()
-    expect(repository.listTasks).toHaveBeenCalledTimes(2)
-  })
-
-  it('sin resultados muestra la palabra buscada', async () => {
-    const repository = repo({ '': all })
-    renderWithProviders(<TasksPage />, { repository })
-    await screen.findByText('Todas uno')
-    await user.type(box(), 'zzz')
-    await advance(400)
-    expect(await screen.findByText('No hay tareas con «zzz».')).toBeInTheDocument()
-  })
-
-  it('cambiar de filtro durante la carga muestra solo el filtro actual', async () => {
-    let resolveA
-    const listTasks = vi.fn(({ q }) => {
-      if (q === 'a') return new Promise((r) => (resolveA = r))
-      if (q === 'b') return Promise.resolve({ items: [task('b1', 'Solo B')], nextCursor: null })
-      return Promise.resolve(all)
-    })
+describe('TasksPage búsqueda en el navegador', () => {
+  it('escribir «nu» filtra al momento sin llamar a listTasks con q', async () => {
+    const listTasks = vi.fn().mockResolvedValue({ items: [task('1', 'Nueva tarea'), task('2', 'Otra')], nextCursor: null })
     renderWithProviders(<TasksPage />, { repository: { listTasks } })
-    await screen.findByText('Todas uno')
-    await user.type(box(), 'a')
-    await advance(400)
-    await user.clear(box())
-    await user.type(box(), 'b')
-    await advance(400)
-    expect(await screen.findByText('Solo B')).toBeInTheDocument()
-    await act(async () => resolveA({ items: [task('a1', 'Solo A')], nextCursor: null }))
-    expect(screen.getByText('Solo B')).toBeInTheDocument()
-    expect(screen.queryByText('Solo A')).not.toBeInTheDocument()
+    await screen.findByText('Otra')
+    await userEvent.type(box(), 'nu')
+    expect(screen.getByText('Nueva tarea')).toBeInTheDocument()
+    expect(screen.queryByText('Otra')).not.toBeInTheDocument()
+    expect(listTasks).toHaveBeenCalledTimes(1)
+    expect(listTasks).toHaveBeenCalledWith({ q: '', cursor: undefined })
+  })
+
+  it('acepta varias palabras sin mensaje de validación', async () => {
+    const listTasks = vi.fn().mockResolvedValue({ items: [task('1', 'Comprar pan', 'dulce')], nextCursor: null })
+    renderWithProviders(<TasksPage />, { repository: { listTasks } })
+    await screen.findByText('Comprar pan')
+    await userEvent.type(box(), 'pan-dulce x')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(box()).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('con filtro y nextCursor, carga las páginas restantes y muestra coincidencias de la página 2', async () => {
+    const listTasks = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [task('1', 'Alfa')], nextCursor: 'c1' })
+      .mockResolvedValueOnce({ items: [task('2', 'Beta')], nextCursor: 'c2' })
+      .mockResolvedValueOnce({ items: [task('3', 'Alfonso')], nextCursor: null })
+    renderWithProviders(<TasksPage />, { repository: { listTasks } })
+    await screen.findByText('Alfa')
+    await userEvent.type(box(), 'alf')
+    expect(await screen.findByText('Alfonso')).toBeInTheDocument()
+    expect(listTasks).toHaveBeenCalledTimes(3)
+    expect(listTasks).toHaveBeenNthCalledWith(2, { q: '', cursor: 'c1' })
+    expect(listTasks).toHaveBeenNthCalledWith(3, { q: '', cursor: 'c2' })
+    expect(screen.queryByText('Beta')).not.toBeInTheDocument()
+    expect(screen.queryByText('Buscando en todas tus tareas…')).not.toBeInTheDocument()
+  })
+
+  it('mientras carga páginas muestra «Buscando…» y no el estado vacío', async () => {
+    let resolve2
+    const listTasks = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [task('1', 'Alfa')], nextCursor: 'c1' })
+      .mockReturnValueOnce(new Promise((r) => (resolve2 = r)))
+    renderWithProviders(<TasksPage />, { repository: { listTasks } })
+    await screen.findByText('Alfa')
+    await userEvent.type(box(), 'zzz')
+    expect(await screen.findByText('Buscando en todas tus tareas…')).toBeInTheDocument()
+    expect(screen.queryByText(/No hay tareas que coincidan/)).not.toBeInTheDocument()
+    resolve2({ items: [], nextCursor: null })
+    expect(await screen.findByText('No hay tareas que coincidan con «zzz».')).toBeInTheDocument()
+    expect(screen.queryByText('Buscando en todas tus tareas…')).not.toBeInTheDocument()
+  })
+
+  it('sin coincidencias tras cargar todo: «No hay tareas que coincidan con «zzz».»', async () => {
+    const listTasks = vi.fn().mockResolvedValue({ items: [task('1', 'Alfa')], nextCursor: null })
+    renderWithProviders(<TasksPage />, { repository: { listTasks } })
+    await screen.findByText('Alfa')
+    await userEvent.type(box(), 'zzz')
+    expect(await screen.findByText('No hay tareas que coincidan con «zzz».')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agregar tarea' }).closest('main')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Agregar tarea' })).toHaveLength(1)
+  })
+
+  it('vaciar el buscador vuelve a la lista completa sin pedir páginas de nuevo', async () => {
+    const listTasks = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [task('1', 'Alfa')], nextCursor: 'c1' })
+      .mockResolvedValueOnce({ items: [task('2', 'Beta')], nextCursor: null })
+    renderWithProviders(<TasksPage />, { repository: { listTasks } })
+    await screen.findByText('Alfa')
+    await userEvent.type(box(), 'alf')
+    await waitFor(() => expect(listTasks).toHaveBeenCalledTimes(2))
+    await userEvent.clear(box())
+    expect(await screen.findByText('Beta')).toBeInTheDocument()
+    expect(screen.getByText('Alfa')).toBeInTheDocument()
+    await userEvent.type(box(), 'bet')
+    expect(screen.queryByText('Alfa')).not.toBeInTheDocument()
+    expect(listTasks).toHaveBeenCalledTimes(2)
+  })
+
+  it('un fallo al cargar el resto se detiene y «Reintentar» llama a fetchNextPage', async () => {
+    const listTasks = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [task('1', 'Alfa')], nextCursor: 'c1' })
+      .mockRejectedValueOnce(new ApiError({ status: 500 }))
+      .mockResolvedValueOnce({ items: [task('2', 'Alfonso')], nextCursor: null })
+    renderWithProviders(<TasksPage />, { repository: { listTasks } })
+    await screen.findByText('Alfa')
+    await userEvent.type(box(), 'alf')
+    const retry = await screen.findByRole('button', { name: 'Reintentar' })
+    // no insiste por su cuenta
+    await new Promise((r) => setTimeout(r, 50))
+    expect(listTasks).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Alfa')).toBeInTheDocument()
+    await userEvent.click(retry)
+    expect(await screen.findByText('Alfonso')).toBeInTheDocument()
+    expect(listTasks).toHaveBeenCalledTimes(3)
+  })
+
+  it('con filtro no usa el centinela del scroll infinito', async () => {
+    const listTasks = vi.fn().mockResolvedValue({ items: [task('1', 'Alfa')], nextCursor: null })
+    renderWithProviders(<TasksPage />, { repository: { listTasks } })
+    await screen.findByText('Alfa')
+    await userEvent.type(box(), 'alf')
+    expect(document.querySelector('main [aria-hidden="true"].h-1')).toBeNull()
+  })
+
+  it('crear una tarea que coincide con el filtro activo la muestra filtrada', async () => {
+    const listTasks = vi.fn().mockResolvedValue({ items: [task('1', 'Alfa'), task('2', 'Beta')], nextCursor: null })
+    const createTask = vi.fn().mockResolvedValue(task('3', 'Alfajor'))
+    renderWithProviders(<TasksPage />, { repository: { listTasks, createTask } })
+    await screen.findByText('Alfa')
+    await userEvent.type(box(), 'alf')
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar tarea' }))
+    await userEvent.type(await screen.findByLabelText('Título'), 'Alfajor')
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar' }))
+    expect(await screen.findByText('Alfajor')).toBeInTheDocument()
+    expect(screen.queryByText('Beta')).not.toBeInTheDocument()
+    expect(listTasks).toHaveBeenCalledTimes(1)
   })
 })

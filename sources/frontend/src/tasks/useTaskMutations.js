@@ -10,12 +10,8 @@ export function useCreateTask() {
   return useMutation({
     mutationFn: (input) => tasksRepository.createTask(input),
     onSuccess: (task) => {
-      // D3: la nueva tarea va arriba de la lista completa; las búsquedas inactivas se descartan
-      // y la activa se vuelve a pedir (así la vista no se queda en blanco)
-      const isSearch = (q) => q.queryKey[1] !== ''
+      // D3/D25: la nueva tarea va arriba de la lista completa (única caché); el filtro se recalcula solo
       queryClient.setQueryData(taskKeys.list(''), (data) => prependTask(data, task))
-      queryClient.removeQueries({ queryKey: taskKeys.all, type: 'inactive', predicate: isSearch })
-      queryClient.invalidateQueries({ queryKey: taskKeys.all, type: 'active', predicate: isSearch })
     },
   })
 }

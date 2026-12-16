@@ -131,7 +131,7 @@ describe('alta de tareas en diálogo', () => {
     expect(screen.getByRole('dialog', { name: 'Nueva tarea' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await userEvent.type(screen.getByLabelText('Buscar tareas'), 'pan')
-    await screen.findByText('No hay tareas con «pan».')
+    await screen.findByText('No hay tareas que coincidan con «pan».')
     expect(screen.getAllByRole('button', { name: 'Agregar tarea' })).toHaveLength(1)
   })
 

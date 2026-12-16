@@ -10,7 +10,7 @@ describe('EmptyState', () => {
   })
   it('con búsqueda indica que no hay resultados', () => {
     render(<EmptyState q="pan" />)
-    expect(screen.getByText('No hay tareas con «pan».')).toBeInTheDocument()
+    expect(screen.getByText('No hay tareas que coincidan con «pan».')).toBeInTheDocument()
   })
   it('sin búsqueda y con onCreate muestra «Agregar tarea», que lo invoca', async () => {
     const onCreate = vi.fn()

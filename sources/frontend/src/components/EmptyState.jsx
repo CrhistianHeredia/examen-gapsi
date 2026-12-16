@@ -7,7 +7,7 @@ export default function EmptyState({ q = '', onCreate }) {
   return (
     <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed border-slate-300 px-4 py-10 text-center">
       <p className="text-slate-600">
-        {q ? `No hay tareas con «${q}».` : 'Aún no tienes tareas. Crea la primera.'}
+        {q ? `No hay tareas que coincidan con «${q}».` : 'Aún no tienes tareas. Crea la primera.'}
       </p>
       {!q && onCreate && (
         <button

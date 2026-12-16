@@ -1,8 +1,8 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons'
 
-// Presentacional: campo controlado; el padre decide cuándo y cómo buscar
-export default function SearchBar({ value, onChange, error }) {
+// Presentacional: campo controlado; el padre filtra
+export default function SearchBar({ value, onChange }) {
   return (
     <div className="min-w-0 flex-1">
       <label htmlFor="task-search" className="sr-only">
@@ -19,19 +19,10 @@ export default function SearchBar({ value, onChange, error }) {
           type="search"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Buscar una palabra…"
-          aria-invalid={error ? 'true' : undefined}
-          aria-describedby={error ? 'task-search-error' : undefined}
-          className={`w-full rounded-md border bg-white py-2 pl-9 pr-3 text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 ${
-            error ? 'border-red-500' : 'border-slate-300'
-          }`}
+          placeholder="Buscar tareas…"
+          className="w-full rounded-md border border-slate-300 bg-white py-2 pl-9 pr-3 text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
         />
       </div>
-      {error && (
-        <p id="task-search-error" role="alert" className="mt-1 text-sm text-red-700">
-          {error}
-        </p>
-      )}
     </div>
   )
 }
