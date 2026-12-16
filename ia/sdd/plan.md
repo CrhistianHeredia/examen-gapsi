@@ -132,6 +132,16 @@ Casos que el spec implica sin un test propio; cada uno tiene su test en `tasks.m
 4. **Búsqueda con mayúsculas o acentos (`Demó`)** → válida; se envía tal cual y el back normaliza.
 5. **Cambiar de filtro mientras carga el anterior** → la lista muestra solo los resultados del filtro actual.
 
-## 9. Fuera de este plan
+## 9. Ajustes de integración (contrato 0.4.0 y Cloud Run)
+
+Enmienda tras integrar el back-end (spec §7 y NF-09):
+
+- **D14 — Patrón de búsqueda:** `searchQuery.js` usa `/^[\p{L}\p{M}\p{N}]{1,50}$/u`, el mismo conjunto que el `pattern` de `q` en el contrato, para que una palabra con acento combinado (NFD) no se rechace en el front y se acepte en el gateway.
+- **D15 — Hosting:** `firebase.json` gana un bloque `hosting` con `public: sources/frontend/dist`, reescritura de `**` a `/index.html` y `Cache-Control` largo e inmutable solo para `/assets/**` (los nombres llevan hash). El build de producción lee `sources/frontend/.env.production.local` (ignorado por git, como todo `.env.*`); `.env.example` documenta los valores de producción.
+- **D16 — CI:** `.github/workflows/ci.yml` gana un job `frontend` (`npm ci`, `npx vitest run`, `npm run build`) en `sources/frontend`.
+- **D17 — Proyecto real:** crear la Web App de Firebase, activar el proveedor Google en Auth y `firebase deploy --only hosting --project gipsatest-cb903` son acciones sobre `gipsatest-cb903`: se hacen solo con confirmación explícita del usuario, igual que el despliegue del back-end.
+
+## 10. Fuera de este plan
+
 
 Despliegue en Firebase Hosting y configuración real de Firebase (Fase 5); GraphQL (Fase 6).

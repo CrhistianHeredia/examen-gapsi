@@ -283,6 +283,22 @@ it('cambiar de filtro durante la carga muestra solo el filtro actual') // Review
 - [ ] **Step 5:** añadir a `CLAUDE.md` → «Comandos»: `cd frontend && npm install`, `npm run dev`, `npx vitest run`, `npm run build`, variables `VITE_*`.
 - [ ] **Step 6: Commit** `docs(frontend): comandos y verificación final`.
 
+### Task 11: Ajustes de integración con el back-end desplegado
+
+Enmienda (plan §9, D14–D17) tras el contrato 0.4.0 y el despliegue en Cloud Run.
+
+**Files:**
+- Modify: `sources/frontend/src/lib/searchQuery.js`, `sources/frontend/.env.example`, `firebase.json`, `.github/workflows/ci.yml`
+- Test: `sources/frontend/src/lib/searchQuery.test.js`
+
+- [ ] **Step 1: Test que falla.** `normalizeSearch('cafe\u0301').valid` (NFD) es `true` y `normalizeSearch('café!').valid` sigue siendo `false`.
+- [ ] **Step 2: Implementar D14** y pasar `npx vitest run src/lib/searchQuery.test.js`.
+- [ ] **Step 3: Hosting (D15).** Bloque `hosting` en `firebase.json`; `.env.example` documenta `VITE_API_URL=https://task-gateway-6623mlq3fa-uc.a.run.app` y la Web App real para `.env.production.local`. Comprobar `firebase.json` con `node -e "JSON.parse(require('fs').readFileSync('firebase.json'))"`.
+- [ ] **Step 4: CI (D16).** Job `frontend` en `ci.yml` con Node 26.
+- [ ] **Step 5: Verificación.** `npx vitest run` y `npm run build` en verde; commit.
+- [ ] **Step 6: Proyecto real (D17, con confirmación del usuario).** Crear la Web App (`firebase apps:create WEB`), activar Google en Authentication (consola), escribir `.env.production.local` con `firebase apps:sdkconfig WEB`, `npm run build` y `firebase deploy --only hosting --project gipsatest-cb903`.
+- [ ] **Step 7: Verificación en la nube.** En `https://gipsatest-cb903.web.app` repetir los pasos 3–9 de la verificación manual con una cuenta Google real.
+
 ## Cobertura del spec
 
 | FE / NF | Tarea |
@@ -300,7 +316,7 @@ it('cambiar de filtro durante la carga muestra solo el filtro actual') // Review
 | NF-06 | T3, T4, T6, T9; comprobado en T10 |
 | NF-07 | todas |
 
-## Verificación manual de punta a punta (pendiente de integración con el back-end)
+## Verificación manual de punta a punta
 
 1. `firebase emulators:start --only firestore,auth --project demo-task-manager`; levantar servicio Go y gateway (8080).
 2. `sources/frontend/.env.local` desde `.env.example`; `npm run dev`.

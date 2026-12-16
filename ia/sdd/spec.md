@@ -48,7 +48,7 @@ Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
 
 ### Búsqueda
 - **FE-22 — Buscar:** WHEN el usuario escribe una palabra en el buscador y deja de teclear 300 ms, la app shall listar solo las tareas que la contienen completa en título o descripción (`GET /tasks?q=`), con el mismo scroll infinito.
-- **FE-23 — Una palabra:** IF el texto (recortado) tiene espacios, símbolos o más de 50 caracteres, THEN la app shall avisar «Busca una sola palabra (letras y números)» y no llamar al gateway.
+- **FE-23 — Una palabra:** IF el texto (recortado) tiene espacios, símbolos o más de 50 caracteres (se admiten letras con sus acentos, también los combinados, y números, como el `pattern` del contrato 0.4.0), THEN la app shall avisar «Busca una sola palabra (letras y números)» y no llamar al gateway.
 - **FE-24 — Limpiar:** WHEN el buscador queda vacío, la app shall volver a la lista completa.
 - **FE-25 — Sin resultados:** IF la búsqueda no encuentra tareas, THEN la app shall decirlo mostrando la palabra buscada.
 
@@ -123,18 +123,20 @@ Confirmación: «¿Eliminar "Preparar demo"?  [Cancelar] [Eliminar]».
 | A19 | Gateway `429` con `Retry-After: 30` | «Demasiadas peticiones, prueba en 30 s» | 30 |
 | A20 | Falla la página 2 | Se conserva la página 1 y aparece «Reintentar» | 31 |
 
-## 7. Dependencias del back-end (preparadas para ajustes mínimos)
+## 7. Dependencias del back-end (resueltas con el contrato 0.4.0)
 
-El front se escribe contra el contrato v0.3.0 y deja previstos los cambios ya conocidos del back-end:
+El front se escribió contra el contrato v0.3.0 dejando previstos los cambios conocidos. Con el back-end terminado y desplegado (historias 1–4, contrato `oas/openapi.yaml` v0.4.0) quedan así:
 
-| Cambio conocido | Origen | Qué deja listo el front |
+| Cambio conocido | Estado en el back-end | Ajuste en el front |
 |---|---|---|
-| `429` con `RateLimit`/`Retry-After` | Historia 4, iteración 4 de VibeCoding | FE-30: el caso se maneja aunque aún no esté en el contrato |
-| `504` por timeout y `500` sin detalle | Historia 4 (AD-7) | FE-30: tratados como «no se pudo conectar» |
-| `q` sin símbolos (`400`) | Historia 3 (REQ-38), ajuste pendiente del `pattern` | FE-23 valida antes de llamar; si el gateway responde `400`, se muestra igual |
-| `PATCH`/`DELETE` | Historia 2 | FE-17…21 contra el contrato; se prueban con el gateway simulado |
-| CORS solo desde el dominio de Hosting | Historia 4 (REQ-37) | En local, la URL del gateway es configurable (NF-02); en la nube va el dominio de Hosting |
-| URL del gateway en Cloud Run | Historia 4 | Solo cambia la variable de configuración (NF-02) |
+| `429` con `RateLimit`/`Retry-After` | En el contrato; el gateway expone `Retry-After` por CORS | Ninguno: FE-30 ya lee `Retry-After` (A19) |
+| `504` por timeout y `500` sin detalle | En el contrato | Ninguno: FE-30 |
+| `q` solo letras y dígitos (`400`) | `pattern: '^[\p{L}\p{M}\p{N}]+$'` | FE-23 acepta también marcas combinadas (`\p{M}`), igual que el contrato |
+| `PATCH`/`DELETE` | Historia 2 | Ninguno; se comprueba en la verificación de punta a punta |
+| CORS solo desde el dominio de Hosting | `CORS_ORIGIN` = `https://gipsatest-cb903.web.app`, `https://gipsatest-cb903.firebaseapp.com` | NF-09: el front se publica en Firebase Hosting |
+| URL del gateway en Cloud Run | `task-gateway` público en `us-central1` | NF-09: `VITE_API_URL` del build de producción |
+
+- **NF-09 — Despliegue:** el build de producción se sirve desde Firebase Hosting del proyecto `gipsatest-cb903` (los únicos orígenes que acepta el CORS del gateway), con `VITE_API_URL` apuntando al gateway de Cloud Run y la configuración de la Web App de Firebase real (sin emulador de Auth). Cualquier ruta sirve `index.html`. En local se sigue usando el gateway local y los emuladores.
 
 ## 8. Decisiones tomadas en este spec (propuestas, a confirmar)
 
