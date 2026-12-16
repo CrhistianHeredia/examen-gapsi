@@ -8,6 +8,7 @@ Cómo se usó la IA en cada parte del proyecto, con una metodología distinta po
 | [`bmad/`](bmad/) | BMad | Salida de BMad para el back-end: la arquitectura ([`arch-spine-task-manager/`](bmad/arch-spine-task-manager/)) y la épica con sus historias, planes de implementación y registros de revisión ([`epic-backend-tasks-api/`](bmad/epic-backend-tasks-api/)) |
 | [`sdd/`](sdd/) | SDD | `spec.md`, `plan.md` y `tasks.md` del front-end |
 | [`PLAN.md`](PLAN.md) | — | Plan general: decisiones, arquitectura, fases y tareas |
+| [`inventario.md`](inventario.md) | — | Agentes, skills, MCP, herramientas y prompts usados durante el examen |
 
 La configuración de BMad está en `_bmad/` (en la raíz), con la salida apuntando a `ia/bmad/`.
 
