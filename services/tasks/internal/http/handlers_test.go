@@ -164,6 +164,46 @@ func TestBadRequests(t *testing.T) {
 	}
 }
 
+// REQ-22, REQ-38: q filtra (falla si se vuelve a ignorar), los símbolos dan 400
+// en q y la respuesta nunca incluye searchTokens.
+func TestListSearch(t *testing.T) {
+	h := newServer()
+	for _, body := range []string{`{"title":"Reunión con equipo"}`, `{"title":"Comprar pan"}`} {
+		if rec := do(t, h, "POST", "/tasks", "token-u1", body); rec.Code != 201 ||
+			strings.Contains(strings.ToLower(rec.Body.String()), "searchtokens") {
+			t.Fatalf("POST: %d %s", rec.Code, rec.Body)
+		}
+	}
+	for _, q := range []string{"REUNION", "REUNI%C3%93N"} {
+		rec := do(t, h, "GET", "/tasks?q="+q, "token-u1", "")
+		var page struct {
+			Items []task.Task `json:"items"`
+		}
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &page) != nil {
+			t.Fatalf("q=%s: %d %s", q, rec.Code, rec.Body)
+		}
+		if len(page.Items) != 1 || page.Items[0].Title != "Reunión con equipo" {
+			t.Fatalf("q=%s: %s", q, rec.Body)
+		}
+		if strings.Contains(strings.ToLower(rec.Body.String()), "searchtokens") {
+			t.Fatalf("la respuesta expone searchTokens: %s", rec.Body)
+		}
+	}
+	if rec := do(t, h, "GET", "/tasks?q=reun", "token-u1", ""); !strings.Contains(rec.Body.String(), `"items":[]`) {
+		t.Fatalf("subcadena: %s", rec.Body)
+	}
+	if got := listTasks(t, h, "token-u1"); len(got) != 2 {
+		t.Fatalf("sin q: %+v", got)
+	}
+	for _, q := range []string{"pan-dulce", "hola!", "dos%20palabras"} {
+		rec := do(t, h, "GET", "/tasks?q="+q, "token-u1", "")
+		p := decodeProblem(t, rec)
+		if rec.Code != 400 || len(p.Errors) == 0 || p.Errors[0].Field != "q" {
+			t.Fatalf("q=%s: %d %s", q, rec.Code, rec.Body)
+		}
+	}
+}
+
 func createTask(t *testing.T, h http.Handler, token string) task.Task {
 	t.Helper()
 	rec := do(t, h, "POST", "/tasks", token, `{"title":"Preparar demo","description":"d"}`)

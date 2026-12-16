@@ -31,6 +31,8 @@ type taskDoc struct {
 	Description string    `firestore:"description"`
 	Completed   bool      `firestore:"completed"`
 	CreatedAt   time.Time `firestore:"createdAt"`
+	// SearchTokens se consulta con array-contains (AD-6).
+	SearchTokens []string `firestore:"searchTokens"`
 }
 
 func (f *Firestore) tasks(uid string) *firestore.CollectionRef {
@@ -41,10 +43,11 @@ func (f *Firestore) tasks(uid string) *firestore.CollectionRef {
 func (f *Firestore) Create(ctx context.Context, uid string, t task.Task) (task.Task, error) {
 	ref := f.tasks(uid).NewDoc()
 	_, err := ref.Create(ctx, taskDoc{
-		Title:       t.Title,
-		Description: t.Description,
-		Completed:   t.Completed,
-		CreatedAt:   t.CreatedAt,
+		Title:        t.Title,
+		Description:  t.Description,
+		Completed:    t.Completed,
+		CreatedAt:    t.CreatedAt,
+		SearchTokens: t.SearchTokens,
 	})
 	if err != nil {
 		return task.Task{}, err
@@ -54,9 +57,14 @@ func (f *Firestore) Create(ctx context.Context, uid string, t task.Task) (task.T
 }
 
 // List pide limit+1 documentos en orden createdAt desc, __name__ desc para
-// saber si hay página siguiente (AD-5).
-func (f *Firestore) List(ctx context.Context, uid string, limit int, after *task.Cursor) ([]task.Task, bool, error) {
-	q := f.tasks(uid).
+// saber si hay página siguiente (AD-5). Con word añade array-contains sobre
+// searchTokens; usa el índice compuesto de db/firestore.indexes.json (AD-6).
+func (f *Firestore) List(ctx context.Context, uid, word string, limit int, after *task.Cursor) ([]task.Task, bool, error) {
+	q := f.tasks(uid).Query
+	if word != "" {
+		q = q.Where("searchTokens", "array-contains", word)
+	}
+	q = q.
 		OrderBy("createdAt", firestore.Desc).
 		OrderBy(firestore.DocumentID, firestore.Desc)
 	if after != nil {
@@ -92,11 +100,12 @@ func toTask(snap *firestore.DocumentSnapshot) (task.Task, error) {
 		return task.Task{}, err
 	}
 	return task.Task{
-		ID:          snap.Ref.ID,
-		Title:       d.Title,
-		Description: d.Description,
-		Completed:   d.Completed,
-		CreatedAt:   d.CreatedAt.UTC(),
+		ID:           snap.Ref.ID,
+		Title:        d.Title,
+		Description:  d.Description,
+		Completed:    d.Completed,
+		CreatedAt:    d.CreatedAt.UTC(),
+		SearchTokens: d.SearchTokens,
 	}, nil
 }
 

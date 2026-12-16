@@ -3,6 +3,7 @@ package task_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -187,11 +188,11 @@ func TestUpdateToggle(t *testing.T) {
 		}
 		want := created
 		want.Completed = v
-		if got != want {
+		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("update %v: %+v, se esperaba %+v", v, got, want)
 		}
 		p, _ := svc.List(ctx, "u1", task.ListInput{})
-		if len(p.Items) != 1 || p.Items[0] != want {
+		if len(p.Items) != 1 || !reflect.DeepEqual(p.Items[0], want) {
 			t.Fatalf("list tras update %v: %+v", v, p.Items)
 		}
 	}
@@ -229,7 +230,84 @@ func TestUpdateDeleteNotFound(t *testing.T) {
 		}
 	}
 	p, _ := svc.List(ctx, "a", task.ListInput{})
-	if len(p.Items) != 1 || p.Items[0] != a {
+	if len(p.Items) != 1 || !reflect.DeepEqual(p.Items[0], a) {
 		t.Fatalf("la tarea de A cambió: %+v", p.Items)
+	}
+}
+
+// REQ-21: Create guarda searchTokens normalizados y sin repetidos.
+func TestCreateSearchTokens(t *testing.T) {
+	svc := task.NewService(store.NewMemory(), nil)
+	got, err := svc.Create(context.Background(), "u1", task.CreateInput{
+		Title: "  Reunión con Equipo ", Description: "revisar la demo de la reunión",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"reunion", "con", "equipo", "revisar", "la", "demo", "de"}
+	if !reflect.DeepEqual(got.SearchTokens, want) {
+		t.Fatalf("searchTokens = %v, se esperaba %v", got.SearchTokens, want)
+	}
+}
+
+func titles(p task.Page) []string {
+	out := []string{}
+	for _, it := range p.Items {
+		out = append(out, it.Title)
+	}
+	return out
+}
+
+// REQ-22, INV-5, INV-1: palabra completa, sin mayúsculas ni acentos, solo del uid.
+func TestListSearch(t *testing.T) {
+	svc := task.NewService(store.NewMemory(), clock(time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)))
+	ctx := context.Background()
+	_, _ = svc.Create(ctx, "a", task.CreateInput{Title: "Reunión con equipo"})
+	_, _ = svc.Create(ctx, "a", task.CreateInput{Title: "Comprar pan"})
+	_, _ = svc.Create(ctx, "b", task.CreateInput{Title: "Reunión semanal"})
+	for _, q := range []string{"REUNION", "REUNIÓN", "reunion"} {
+		p, err := svc.List(ctx, "a", task.ListInput{Query: q})
+		if err != nil || !reflect.DeepEqual(titles(p), []string{"Reunión con equipo"}) {
+			t.Fatalf("q=%s: %v (%v)", q, titles(p), err)
+		}
+	}
+	p, err := svc.List(ctx, "a", task.ListInput{Query: "reun"})
+	if err != nil || len(p.Items) != 0 || p.Items == nil || p.NextCursor != nil {
+		t.Fatalf("subcadena: %+v (%v)", p, err)
+	}
+	p, _ = svc.List(ctx, "a", task.ListInput{})
+	if len(p.Items) != 2 {
+		t.Fatalf("sin q: %v", titles(p))
+	}
+	for _, q := range []string{"pan-dulce", "hola!", "dos palabras", strings.Repeat("a", 51)} {
+		_, err := svc.List(ctx, "a", task.ListInput{Query: q})
+		if f := fieldOf(t, err); f != "q" {
+			t.Fatalf("q=%q: field %s", q, f)
+		}
+	}
+}
+
+// REQ-23, INV-4: con q, mismo cursor y limit+1; 20 + 5 sin repetidas ni ajenas.
+func TestListSearchPagination(t *testing.T) {
+	svc := task.NewService(store.NewMemory(), clock(time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)))
+	ctx := context.Background()
+	for i := 0; i < 25; i++ {
+		_, _ = svc.Create(ctx, "u1", task.CreateInput{Title: "Preparar demo"})
+		_, _ = svc.Create(ctx, "u1", task.CreateInput{Title: "Otra cosa"})
+	}
+	first, err := svc.List(ctx, "u1", task.ListInput{Query: "demo"})
+	if err != nil || len(first.Items) != 20 || first.NextCursor == nil {
+		t.Fatalf("primera: %d %v (%v)", len(first.Items), first.NextCursor, err)
+	}
+	second, err := svc.List(ctx, "u1", task.ListInput{Query: "demo", Cursor: *first.NextCursor})
+	if err != nil || len(second.Items) != 5 || second.NextCursor != nil {
+		t.Fatalf("segunda: %d %v (%v)", len(second.Items), second.NextCursor, err)
+	}
+	seen := map[string]bool{}
+	for _, it := range append(first.Items, second.Items...) {
+		if seen[it.ID] || it.Title != "Preparar demo" {
+			t.Fatalf("repetida o sin demo: %+v", it)
+		}
+		seen[it.ID] = true
 	}
 }

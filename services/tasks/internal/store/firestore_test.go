@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -219,5 +221,96 @@ func TestFirestoreUpdateDeleteOtherUser(t *testing.T) {
 	// Tampoco aparece un documento "fantasma" en la colección de B.
 	if p, _ := svc.List(ctx, b, task.ListInput{}); len(p.Items) != 0 {
 		t.Fatalf("B tiene tareas: %+v", p.Items)
+	}
+}
+
+func titlesOf(p task.Page) []string {
+	out := []string{}
+	for _, it := range p.Items {
+		out = append(out, it.Title)
+	}
+	return out
+}
+
+// REQ-21: el documento guardado tiene searchTokens normalizados.
+func TestFirestoreSearchTokensStored(t *testing.T) {
+	svc, uid := newEmulatorService(t, nil)
+	ctx := context.Background()
+	created, err := svc.Create(ctx, uid, task.CreateInput{Title: "Reunión con Equipo", Description: "revisar la demo de la reunión"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := firestore.NewClient(ctx, "demo-task-manager")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	snap, err := client.Collection("users").Doc(uid).Collection("tasks").Doc(created.ID).Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := snap.DataAt("searchTokens")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []any{"reunion", "con", "equipo", "revisar", "la", "demo", "de"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("searchTokens = %v, se esperaba %v", got, want)
+	}
+}
+
+// REQ-22, INV-5, INV-1: búsqueda por palabra completa, solo del uid.
+func TestFirestoreSearch(t *testing.T) {
+	svc, prefix := newEmulatorService(t, nil)
+	ctx := context.Background()
+	a, b := prefix+"-a", prefix+"-b"
+	for _, c := range []struct{ uid, title string }{{a, "Reunión con equipo"}, {a, "Comprar pan"}, {b, "Reunión semanal"}} {
+		if _, err := svc.Create(ctx, c.uid, task.CreateInput{Title: c.title}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, q := range []string{"REUNION", "REUNIÓN"} {
+		p, err := svc.List(ctx, a, task.ListInput{Query: q})
+		if err != nil || !reflect.DeepEqual(titlesOf(p), []string{"Reunión con equipo"}) {
+			t.Fatalf("q=%s: %v (%v)", q, titlesOf(p), err)
+		}
+	}
+	if p, err := svc.List(ctx, a, task.ListInput{Query: "reun"}); err != nil || len(p.Items) != 0 {
+		t.Fatalf("subcadena: %v (%v)", titlesOf(p), err)
+	}
+	if p, err := svc.List(ctx, a, task.ListInput{}); err != nil || len(p.Items) != 2 {
+		t.Fatalf("sin q: %v (%v)", titlesOf(p), err)
+	}
+}
+
+// REQ-23, INV-4: 25 con "demo" + otras sin ella → 20 + 5 con el mismo cursor.
+func TestFirestoreSearchPagination(t *testing.T) {
+	svc, uid := newEmulatorService(t, nil)
+	ctx := context.Background()
+	for i := 0; i < 25; i++ {
+		if _, err := svc.Create(ctx, uid, task.CreateInput{Title: fmt.Sprintf("demo %02d", i)}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.Create(ctx, uid, task.CreateInput{Title: fmt.Sprintf("otra %02d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := svc.List(ctx, uid, task.ListInput{Query: "demo"})
+	if err != nil || len(first.Items) != 20 || first.NextCursor == nil {
+		t.Fatalf("primera: %d %v (%v)", len(first.Items), first.NextCursor, err)
+	}
+	if first.Items[0].Title != "demo 24" {
+		t.Fatalf("la más nueva debe ir primero, llegó %q", first.Items[0].Title)
+	}
+	second, err := svc.List(ctx, uid, task.ListInput{Query: "demo", Cursor: *first.NextCursor})
+	if err != nil || len(second.Items) != 5 || second.NextCursor != nil {
+		t.Fatalf("segunda: %d %v (%v)", len(second.Items), second.NextCursor, err)
+	}
+	seen := map[string]bool{}
+	for _, it := range append(first.Items, second.Items...) {
+		if seen[it.ID] || !strings.HasPrefix(it.Title, "demo ") {
+			t.Fatalf("repetida o sin demo: %+v", it)
+		}
+		seen[it.ID] = true
 	}
 }

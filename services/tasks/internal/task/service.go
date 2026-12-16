@@ -21,10 +21,12 @@ type CreateInput struct {
 	Description string
 }
 
-// ListInput son los parámetros de paginación. Limit nil significa DefaultLimit.
+// ListInput son los parámetros de paginación y búsqueda. Limit nil significa
+// DefaultLimit; Query vacío significa sin filtro.
 type ListInput struct {
 	Limit  *int
 	Cursor string
+	Query  string
 }
 
 // Service aplica las reglas de negocio de las tareas (AD-3, AD-5).
@@ -58,12 +60,14 @@ func (s *Service) Create(ctx context.Context, uid string, in CreateInput) (Task,
 		Completed:   false,
 		// Firestore guarda microsegundos: truncar hace que el cursor coincida
 		// exactamente con el valor almacenado.
-		CreatedAt: s.now().UTC().Truncate(time.Microsecond),
+		CreatedAt:    s.now().UTC().Truncate(time.Microsecond),
+		SearchTokens: Tokens(title, in.Description),
 	}
 	return s.repo.Create(ctx, uid, t)
 }
 
-// List devuelve una página de tareas de uid en orden createdAt desc (INV-4).
+// List devuelve una página de tareas de uid en orden createdAt desc (INV-4),
+// filtrada por la palabra q si viene (INV-5) con el mismo orden y cursor.
 func (s *Service) List(ctx context.Context, uid string, in ListInput) (Page, error) {
 	limit := DefaultLimit
 	if in.Limit != nil {
@@ -71,6 +75,10 @@ func (s *Service) List(ctx context.Context, uid string, in ListInput) (Page, err
 	}
 	if limit < 1 || limit > MaxLimit {
 		return Page{}, invalid("limit", "debe estar entre 1 y 50")
+	}
+	word, err := NormalizeQuery(in.Query)
+	if err != nil {
+		return Page{}, err
 	}
 	var after *Cursor
 	if in.Cursor != "" {
@@ -80,7 +88,7 @@ func (s *Service) List(ctx context.Context, uid string, in ListInput) (Page, err
 		}
 		after = c
 	}
-	items, hasMore, err := s.repo.List(ctx, uid, limit, after)
+	items, hasMore, err := s.repo.List(ctx, uid, word, limit, after)
 	if err != nil {
 		return Page{}, err
 	}

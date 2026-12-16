@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Task manager evaluado contra una lista de requisitos con pesos (ver `docs/PLAN.md`: decisiones, arquitectura, fases y tareas). Responder al usuario en español.
 
-Estado actual: Fase 2 en curso (back-end con BMad). Historias 1 "Crear y listar mis tareas" y 2 "Completar y eliminar mis tareas" implementadas: gateway (`GET /me`, `GET/POST /tasks`, `PATCH/DELETE /tasks/{taskId}`), servicio Go (las mismas rutas de tareas) y reglas de Firestore. Pendientes: historias 3–4 (búsqueda `q`, rate limit/IAM/despliegue). Aún no hay front-end; **actualizar la sección "Comandos" cuando se creen paquetes nuevos**.
+Estado actual: Fase 2 en curso (back-end con BMad). Historias 1 "Crear y listar mis tareas", 2 "Completar y eliminar mis tareas" y 3 "Buscar mis tareas por palabra" implementadas: gateway (`GET /me`, `GET/POST /tasks` con `q`, `PATCH/DELETE /tasks/{taskId}`), servicio Go (las mismas rutas de tareas, `searchTokens` y filtro `array-contains`), reglas e índice compuesto de Firestore y scripts de `db/scripts/`. Pendiente: historia 4 (rate limit/IAM/despliegue). Aún no hay front-end; **actualizar la sección "Comandos" cuando se creen paquetes nuevos**.
 
 ## Arquitectura
 
@@ -71,6 +71,10 @@ Previstos: front → Custom Hooks, Context/Provider, Container/Presentational, S
   - Compilar / ejecutar: `cd services/tasks && go build -o bin/server ./cmd/server`; variables `PORT` (8081), `GOOGLE_CLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`.
 - Gateway (`gateway`, Node ESM): `cd gateway && npm install`, tests `npx vitest run`, arranque `npm start`; variables `PORT` (8080), `TASKS_SERVICE_URL` (http://localhost:8081), `GOOGLE_CLOUD_PROJECT`, `FIREBASE_AUTH_EMULATOR_HOST`. Carga `api/openapi.yaml` con ruta relativa al repo.
 - Reglas de Firestore (`db/firestore.rules`): `cd db && npm install && npm test` (levanta el emulador con `emulators:exec`; con el emulador ya corriendo: `npm run test:running-emulator`).
+- Scripts de datos (`db/scripts/`, requieren el emulador corriendo; sin `--project` usan `FIRESTORE_EMULATOR_HOST` o `127.0.0.1:8085` con `demo-task-manager`; **tocar el proyecto real exige `--project <id>` explícito**):
+  - Estructura: `db/scripts/structure.sh` carga `db/firestore.rules` en el emulador (el emulador no usa índices); `db/scripts/structure.sh --project <id>` despliega reglas e índices (`db/firestore.indexes.json`, referenciado en `firebase.json`).
+  - Semilla: `db/scripts/seed.sh <uid> [--project <id>]` crea 25 tareas de ejemplo con `searchTokens` (usa `services/tasks/cmd/dbtool`, requiere Go).
+  - Limpieza: `db/scripts/cleanup.sh <uid> [--project <id>]` borra todas las tareas de ese uid, sin tocar otros.
 - CI: `.github/workflows/ci.yml` (GitHub Actions) corre el lint del contrato, `vitest` del gateway, `go vet` + `go test` con el emulador de Firestore y las reglas de `db/`. Con `CI=true`, los tests de integración de Go fallan si falta `FIRESTORE_EMULATOR_HOST`.
 - Logs: gateway (`gateway/src/logger.js`) y Go (`internal/logging`) escriben `severity` y `message` para Cloud Logging.
 - Patrones marcados: `grep -rn "// PATTERN:" gateway/src services/tasks`.

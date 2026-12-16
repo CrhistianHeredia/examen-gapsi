@@ -4,6 +4,7 @@ package store
 import (
 	"context"
 	"crypto/rand"
+	"slices"
 	"sort"
 	"sync"
 
@@ -53,8 +54,9 @@ func before(a, b task.Task) bool {
 	return a.ID > b.ID
 }
 
-// List devuelve hasta limit tareas de uid después de after.
-func (m *Memory) List(_ context.Context, uid string, limit int, after *task.Cursor) ([]task.Task, bool, error) {
+// List devuelve hasta limit tareas de uid después de after; con word, solo las
+// que tienen ese token (equivale a array-contains de Firestore).
+func (m *Memory) List(_ context.Context, uid, word string, limit int, after *task.Cursor) ([]task.Task, bool, error) {
 	m.mu.Lock()
 	all := append([]task.Task(nil), m.tasks[uid]...)
 	m.mu.Unlock()
@@ -63,6 +65,9 @@ func (m *Memory) List(_ context.Context, uid string, limit int, after *task.Curs
 	out := make([]task.Task, 0, limit+1)
 	for _, t := range all {
 		if after != nil && !before(task.Task{ID: after.ID, CreatedAt: after.CreatedAt}, t) {
+			continue
+		}
+		if word != "" && !slices.Contains(t.SearchTokens, word) {
 			continue
 		}
 		out = append(out, t)

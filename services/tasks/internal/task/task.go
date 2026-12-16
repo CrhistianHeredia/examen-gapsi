@@ -20,6 +20,9 @@ type Task struct {
 	Description string    `json:"description"`
 	Completed   bool      `json:"completed"`
 	CreatedAt   time.Time `json:"createdAt"`
+	// SearchTokens son las palabras normalizadas de título y descripción
+	// (AD-6). Solo se persisten; nunca salen en la API.
+	SearchTokens []string `json:"-"`
 }
 
 // Page es una página de tareas. NextCursor es nil en la última página.
@@ -35,9 +38,10 @@ type TaskRepository interface {
 	// ID asignado por el almacenamiento.
 	Create(ctx context.Context, uid string, t Task) (Task, error)
 	// List devuelve hasta limit tareas de uid en orden createdAt desc, id desc,
-	// empezando después de after (si no es nil). hasMore indica si existe al
+	// empezando después de after (si no es nil). Si word no está vacío, solo
+	// las que tienen word entre sus SearchTokens. hasMore indica si existe al
 	// menos una tarea más después de la última devuelta.
-	List(ctx context.Context, uid string, limit int, after *Cursor) (items []Task, hasMore bool, err error)
+	List(ctx context.Context, uid, word string, limit int, after *Cursor) (items []Task, hasMore bool, err error)
 	// Update fija completed en la tarea id de uid y devuelve la tarea completa.
 	// Devuelve ErrNotFound si no existe en users/{uid}/tasks.
 	Update(ctx context.Context, uid, id string, completed bool) (Task, error)

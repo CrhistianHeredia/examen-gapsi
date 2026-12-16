@@ -82,6 +82,34 @@ describe('GET /tasks (REQ-03…07)', () => {
   });
 });
 
+describe('GET /tasks?q= (REQ-24)', () => {
+  it.each([
+    ['con espacio', 'dos%20palabras'],
+    ['de 51 caracteres', 'a'.repeat(51)],
+  ])('q %s → 400 en q sin llamar al servicio', async (_name, q) => {
+    const { app, tasksClient } = setup();
+    const res = await request(app).get(`/tasks?q=${q}`).set(auth);
+    expect(res.status).toBe(400);
+    expect(res.headers['content-type']).toMatch(/application\/problem\+json/);
+    expect(res.body.errors).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'q' })]));
+    expect(tasksClient.listTasks).not.toHaveBeenCalled();
+  });
+
+  it('q válido se reenvía tal cual al servicio', async () => {
+    const { app, tasksClient } = setup();
+    const page = { items: [task], nextCursor: null };
+    tasksClient.listTasks.mockResolvedValue(page);
+
+    const res = await request(app).get('/tasks?q=reunion&limit=5').set(auth);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(page);
+    expect(tasksClient.listTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ authorization: `Bearer ${TOKEN}`, search: '?q=reunion&limit=5' }),
+    );
+  });
+});
+
 describe('errores del servicio Go (AD-7)', () => {
   it.each([400, 404])('reenvía un %i con el mismo status y body', async (status) => {
     const { app, tasksClient } = setup();

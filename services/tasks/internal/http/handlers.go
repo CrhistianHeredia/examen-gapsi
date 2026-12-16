@@ -44,7 +44,7 @@ func New(svc *task.Service, verifier auth.Verifier, logger *slog.Logger) http.Ha
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	uid, _ := auth.UID(r.Context())
 	q := r.URL.Query()
-	in := task.ListInput{Cursor: q.Get("cursor")}
+	in := task.ListInput{Cursor: q.Get("cursor"), Query: q.Get("q")}
 	if raw := q.Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
 		if err != nil {
