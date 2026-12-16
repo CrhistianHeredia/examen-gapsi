@@ -45,6 +45,11 @@ export default function TasksPage() {
     for (const { field, message } of create.error.errors ?? []) fieldErrors[field] ??= message
   }
 
+  // 400 sin mensaje para title/description: se muestra el mensaje general
+  const createError =
+    create.isError && !(isValidation && (fieldErrors.title || fieldErrors.description))
+      ? errorMessage(create.error)
+      : undefined
   const [creating, setCreating] = useState(false)
   // Al abrir y al cerrar se limpia la mutación para no arrastrar errores anteriores
   const openCreate = () => {
@@ -59,7 +64,17 @@ export default function TasksPage() {
   const submitCreate = async (values) => {
     await create.mutateAsync(values)
     closeCreate()
+    setAddFocusTick((n) => n + 1)
   }
+  // Si quien abrió el diálogo (p. ej. el botón del estado vacío) ya no existe, Modal no puede
+  // devolver el foco: pasa al botón de la barra. Va en un efecto del padre para ejecutarse después
+  const addRef = useRef(null)
+  const [addFocusTick, setAddFocusTick] = useState(0)
+  useEffect(() => {
+    if (addFocusTick > 0 && (!document.activeElement || document.activeElement === document.body)) {
+      addRef.current?.focus()
+    }
+  }, [addFocusTick])
 
   const toggle = useToggleTask()
   const remove = useDeleteTask()
@@ -156,6 +171,7 @@ export default function TasksPage() {
       <div className="mb-4 flex items-start gap-2">
         <SearchBar value={text} onChange={setText} error={valid ? undefined : SEARCH_ERROR} />
         <button
+          ref={addRef}
           type="button"
           onClick={openCreate}
           className="inline-flex shrink-0 items-center gap-2 rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 sm:px-4"
@@ -176,7 +192,7 @@ export default function TasksPage() {
         onClose={closeCreate}
         pending={create.isPending}
         fieldErrors={fieldErrors}
-        error={create.isError && !isValidation ? errorMessage(create.error) : undefined}
+        error={createError}
       />
       <ConfirmDialog
         open={toDelete !== null}

@@ -112,4 +112,47 @@ describe('alta de tareas en diálogo', () => {
     await screen.findByText('No hay tareas con «pan».')
     expect(screen.getAllByRole('button', { name: 'Agregar tarea' })).toHaveLength(1)
   })
+
+  it('crear desde el estado vacío con 201 deja el foco en el botón «Agregar tarea» de la barra', async () => {
+    const list = vi.fn().mockResolvedValueOnce({ items: [], nextCursor: null }).mockResolvedValue({ items: [created], nextCursor: null })
+    const createTask = vi.fn().mockResolvedValue(created)
+    renderWithProviders(<TasksPage />, { repository: { listTasks: list, createTask } })
+    await screen.findByText('Aún no tienes tareas. Crea la primera.')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Agregar tarea' })[1])
+    await submit()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await screen.findByText('Nueva')
+    expect(screen.getByRole('button', { name: 'Agregar tarea' })).toHaveFocus()
+  })
+
+  it('tras un 429 el foco vuelve al campo Título', async () => {
+    const createTask = vi.fn().mockRejectedValue(new ApiError({ status: 429, title: 'x', retryAfter: 30 }))
+    renderWithProviders(<TasksPage />, { repository: { listTasks: listTasks(), createTask } })
+    await screen.findByText('Vieja')
+    await open()
+    await submit()
+    await screen.findByText('Demasiadas peticiones, prueba en 30 s')
+    await waitFor(() => expect(screen.getByLabelText('Título')).toHaveFocus())
+  })
+
+  it('500 → «No se pudo conectar con el servidor» en el diálogo, que sigue abierto con lo escrito', async () => {
+    const createTask = vi.fn().mockRejectedValue(new ApiError({ status: 500, title: 'Boom' }))
+    renderWithProviders(<TasksPage />, { repository: { listTasks: listTasks(), createTask } })
+    await screen.findByText('Vieja')
+    await open()
+    await submit()
+    const dialog = screen.getByRole('dialog')
+    expect(await within(dialog).findByText('No se pudo conectar con el servidor')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Título')).toHaveValue('Nueva')
+  })
+
+  it('400 sin mensajes para title/description muestra el mensaje general en el diálogo', async () => {
+    const err = new ApiError({ status: 400, title: 'Solicitud inválida', errors: [{ field: 'otro', message: 'x' }] })
+    const createTask = vi.fn().mockRejectedValue(err)
+    renderWithProviders(<TasksPage />, { repository: { listTasks: listTasks(), createTask } })
+    await screen.findByText('Vieja')
+    await open()
+    await submit()
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Solicitud inválida')
+  })
 })

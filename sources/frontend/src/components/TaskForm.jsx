@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlus } from '@fortawesome/free-solid-svg-icons'
 
@@ -11,6 +11,12 @@ export default function TaskForm({ onSubmit, pending = false, fieldErrors = {}, 
   const [description, setDescription] = useState('')
   const [emptyTitle, setEmptyTitle] = useState(false)
   const submitting = useRef(false)
+  const titleRef = useRef(null)
+
+  // El submit se desactiva durante el envío y el foco cae en body: al aparecer el error general vuelve al título
+  useEffect(() => {
+    if (error) titleRef.current?.focus()
+  }, [error])
 
   const titleError = emptyTitle ? 'El título es obligatorio' : fieldErrors.title
   const descriptionError = fieldErrors.description
@@ -46,6 +52,7 @@ export default function TaskForm({ onSubmit, pending = false, fieldErrors = {}, 
           Título
         </label>
         <input
+          ref={titleRef}
           id="task-title"
           type="text"
           required
