@@ -16,7 +16,7 @@ const fill = async (title = 'Nueva') => {
 }
 
 describe('crear tarea', () => {
-  it('201 → la tarea sale primera y el formulario se vacía', async () => {
+  it('201 → la tarea sale primera y el diálogo se cierra', async () => {
     const createTask = vi.fn().mockResolvedValue(created)
     renderWithProviders(<TasksPage />, { repository: { listTasks: listTasks(), createTask } })
     await screen.findByText('Vieja')

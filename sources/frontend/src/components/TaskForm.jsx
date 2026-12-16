@@ -12,14 +12,18 @@ export default function TaskForm({ onSubmit, pending = false, fieldErrors = {}, 
   const [emptyTitle, setEmptyTitle] = useState(false)
   const submitting = useRef(false)
   const titleRef = useRef(null)
-
-  // El submit se desactiva durante el envío y el foco cae en body: al aparecer el error general vuelve al título
-  useEffect(() => {
-    if (error) titleRef.current?.focus()
-  }, [error])
+  const descriptionRef = useRef(null)
 
   const titleError = emptyTitle ? 'El título es obligatorio' : fieldErrors.title
   const descriptionError = fieldErrors.description
+  const serverTitleError = fieldErrors.title
+
+  // El submit se desactiva durante el envío y el foco cae en body: al aparecer un error del servidor
+  // (general o de campo) vuelve al primer campo con error (el título si hay error general)
+  useEffect(() => {
+    if (error || serverTitleError) titleRef.current?.focus()
+    else if (descriptionError) descriptionRef.current?.focus()
+  }, [error, serverTitleError, descriptionError])
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -76,6 +80,7 @@ export default function TaskForm({ onSubmit, pending = false, fieldErrors = {}, 
           Descripción
         </label>
         <textarea
+          ref={descriptionRef}
           id="task-description"
           rows={3}
           maxLength={DESCRIPTION_MAX}

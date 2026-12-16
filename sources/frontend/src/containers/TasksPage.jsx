@@ -121,15 +121,17 @@ export default function TasksPage() {
   const confirmDelete = async () => {
     const { id } = toDelete
     setActionNotice(null)
-    let deleted = false
+    let gone = false
     try {
       await remove.mutateAsync(id)
-      deleted = true
+      gone = true
     } catch (err) {
       fail(err)
+      // 404: onError ya quitó la tarea de la caché y su botón no existe; igual que un borrado exitoso
+      gone = err?.status === 404
     }
     closeDelete()
-    if (deleted) setHeadingFocusTick((n) => n + 1)
+    if (gone) setHeadingFocusTick((n) => n + 1)
   }
 
   // D9: el centinela solo pide mientras hay más páginas y no hay carga ni error en curso
@@ -174,7 +176,7 @@ export default function TasksPage() {
           ref={addRef}
           type="button"
           onClick={openCreate}
-          className="inline-flex shrink-0 items-center gap-2 rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 sm:px-4"
+          className="inline-flex shrink-0 items-center gap-2 rounded-md border border-transparent bg-slate-900 px-3 py-2 text-sm font-medium leading-6 text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 sm:px-4"
         >
           <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">Agregar tarea</span>

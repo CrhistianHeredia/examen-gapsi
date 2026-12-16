@@ -100,6 +100,28 @@ describe('alta de tareas en diálogo', () => {
     expect(within(dialog).getByLabelText('Título')).toHaveValue('Nueva')
   })
 
+  it('400 con errors[title] devuelve el foco al Título', async () => {
+    const err = new ApiError({ status: 400, title: 'Bad', errors: [{ field: 'title', message: 'Título inválido' }] })
+    renderWithProviders(<TasksPage />, { repository: { listTasks: listTasks(), createTask: vi.fn().mockRejectedValue(err) } })
+    await screen.findByText('Vieja')
+    await open()
+    await submit()
+    const dialog = screen.getByRole('dialog')
+    await within(dialog).findByText('Título inválido')
+    await waitFor(() => expect(within(dialog).getByLabelText('Título')).toHaveFocus())
+  })
+
+  it('400 solo con errors[description] devuelve el foco a Descripción', async () => {
+    const err = new ApiError({ status: 400, title: 'Bad', errors: [{ field: 'description', message: 'Descripción inválida' }] })
+    renderWithProviders(<TasksPage />, { repository: { listTasks: listTasks(), createTask: vi.fn().mockRejectedValue(err) } })
+    await screen.findByText('Vieja')
+    await open()
+    await submit()
+    const dialog = screen.getByRole('dialog')
+    await within(dialog).findByText('Descripción inválida')
+    await waitFor(() => expect(within(dialog).getByLabelText('Descripción')).toHaveFocus())
+  })
+
   it('estado vacío sin búsqueda muestra «Agregar tarea» y abre el diálogo; con búsqueda no', async () => {
     const list = vi.fn(({ q }) => Promise.resolve({ items: q ? [] : [], nextCursor: null }))
     renderWithProviders(<TasksPage />, { repository: { listTasks: list } })
