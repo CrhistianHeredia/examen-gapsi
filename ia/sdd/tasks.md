@@ -299,6 +299,88 @@ Enmienda (plan §9, D14–D17) tras el contrato 0.4.0 y el despliegue en Cloud R
 - [ ] **Step 6: Proyecto real (D17, con confirmación del usuario).** Crear la Web App (`firebase apps:create WEB`), activar Google en Authentication (consola), escribir `.env.production.local` con `firebase apps:sdkconfig WEB`, `npm run build` y `firebase deploy --only hosting --project gipsatest-cb903`.
 - [ ] **Step 7: Verificación en la nube.** En `https://gipsatest-cb903.web.app` repetir los pasos 3–9 de la verificación manual con una cuenta Google real.
 
+### Task 12: `Modal` accesible y confirmación de borrado sobre él
+
+Enmienda UI/UX (plan §10, D18; spec NF-10, A27).
+
+**Files:**
+- Create: `sources/frontend/src/components/Modal.jsx`, `sources/frontend/src/components/Modal.test.jsx`
+- Modify: `sources/frontend/src/components/ConfirmDialog.jsx`, `sources/frontend/src/containers/TasksPage.jsx` (quitar `openerRef`)
+- Test: `sources/frontend/src/components/ConfirmDialog.test.jsx`, `sources/frontend/src/containers/TasksPage.actions.test.jsx` (siguen en verde)
+
+**Interfaces:**
+- Produces: `<Modal open labelledBy onClose locked initialFocusRef>` (plan §10).
+
+- [ ] **Step 1: Tests que fallan** (`Modal.test.jsx`)
+
+```js
+it('con open=false no renderiza nada')
+it('foco inicial en initialFocusRef, o en el primer enfocable si no hay')
+it('Tab en el último enfocable vuelve al primero y Shift+Tab en el primero va al último')   // A27
+it('Escape llama a onClose; con locked=true no')
+it('al cerrar devuelve el foco al elemento que lo tenía al abrir, si sigue en el DOM')
+```
+
+- [ ] **Step 2:** FAIL → **Step 3:** implementar `Modal` y reescribir `ConfirmDialog` sobre él (mismos textos y `pending` → `locked`) → **Step 4:** PASS de toda la suite (los tests de borrado y foco al encabezado no cambian).
+- [ ] **Step 5: Commit** `feat(frontend): modal accesible con foco retenido`.
+
+### Task 13: Barra de herramientas y alta en diálogo
+
+Enmienda UI/UX (plan §10, D19–D20; spec FE-13, 15, 32, 33; A21–A25).
+
+**Files:**
+- Create: `sources/frontend/src/components/TaskFormDialog.jsx`, `sources/frontend/src/components/TaskFormDialog.test.jsx`
+- Modify: `sources/frontend/src/components/TaskForm.jsx`, `SearchBar.jsx`, `EmptyState.jsx`, `sources/frontend/src/containers/TasksPage.jsx`
+- Test: `sources/frontend/src/components/TaskForm.test.jsx`, `EmptyState.test.jsx`, `sources/frontend/src/containers/TasksPage.create.test.jsx` (nuevo; los tests de alta que hoy usan el formulario en línea se adaptan para abrir el diálogo primero)
+
+**Interfaces:**
+- Consumes: `Modal` (T12), `useCreateTask` (T7).
+- Produces: `<TaskFormDialog open onSubmit onClose pending fieldErrors error />`, `<EmptyState q onCreate />`.
+
+- [ ] **Step 1: Tests que fallan**
+
+```js
+it('la pantalla no muestra el formulario; el botón «Agregar tarea» está en la fila del buscador')  // A21
+it('pulsar «Agregar tarea» abre «Nueva tarea» con el foco en Título')                          // A22
+it('201 → el diálogo se cierra, la tarea sale primera y el foco vuelve a «Agregar tarea»')      // A23
+it('429 → «Demasiadas peticiones, prueba en 30 s» dentro del diálogo, que conserva lo escrito') // A24
+it('Escape y «Cancelar» cierran sin crear; al reabrir los campos están vacíos')                // A25
+it('con la creación en curso Escape no cierra y «Cancelar» está desactivado')                  // D19 locked
+it('400 con errors[title] muestra el mensaje bajo el título dentro del diálogo')               // FE-16
+it('estado vacío sin búsqueda muestra «Agregar tarea» y abre el diálogo; con búsqueda no')     // D20
+```
+
+- [ ] **Step 2:** FAIL → **Step 3:** implementar D19 y D20 → **Step 4:** PASS de toda la suite (el doble clic en Agregar sigue creando una sola tarea, Review Focus 1).
+- [ ] **Step 5: Commit** `feat(frontend): alta de tareas en diálogo y barra con buscador`.
+
+### Task 14: Menú de usuario
+
+Enmienda UI/UX (plan §10, D21; spec FE-04, 05, 34; A2, A26).
+
+**Files:**
+- Create: `sources/frontend/src/components/UserMenu.jsx`, `sources/frontend/src/components/UserMenu.test.jsx`
+- Modify: `sources/frontend/src/components/Header.jsx`
+- Test: `sources/frontend/src/components/Header.test.jsx` (se adapta: nombre y correo se ven al abrir el menú)
+
+**Interfaces:**
+- Consumes: `useAuth()`, `useMe()` (T5).
+- Produces: `<UserMenu person onSignOut />`.
+
+- [ ] **Step 1: Tests que fallan**
+
+```js
+it('el botón muestra la foto (o las iniciales «AP» para «Ana Pérez» sin picture) y aria-expanded=false')
+it('clic abre el menú con nombre, correo y el item «Cerrar sesión» enfocado')     // A26
+it('Enter, Espacio y ↓ abren el menú desde el teclado')
+it('Escape cierra y devuelve el foco al botón; clic fuera cierra')               // A26
+it('elegir «Cerrar sesión» llama a onSignOut')                                    // FE-05
+it('Header: si /me falla usa el usuario de Firebase; mientras carga, esqueleto') // FE-04
+```
+
+- [ ] **Step 2:** FAIL → **Step 3:** implementar D21 → **Step 4:** PASS de toda la suite.
+- [ ] **Step 5: Commit** `feat(frontend): menú de usuario en el header`.
+- [ ] **Step 6: Cierre de la enmienda.** `npx vitest run` y `npm run build` en verde; revisión a 360 px y con teclado (pasos 3, 4, 5 y 8 de la verificación manual).
+
 ## Cobertura del spec
 
 | FE / NF | Tarea |
@@ -315,6 +397,9 @@ Enmienda (plan §9, D14–D17) tras el contrato 0.4.0 y el despliegue en Cloud R
 | NF-04, 05 | T8, T10 |
 | NF-06 | T3, T4, T6, T9; comprobado en T10 |
 | NF-07 | todas |
+| FE-32, 33 (y FE-13, 15 en diálogo) | T13 |
+| FE-34 (y FE-04, 05 en el menú) | T14 |
+| NF-10 | T12 |
 
 ## Verificación manual de punta a punta
 

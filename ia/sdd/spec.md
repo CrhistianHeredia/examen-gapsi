@@ -21,8 +21,8 @@ Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
 - **FE-01 — Login obligatorio:** WHILE no hay sesión, la app shall mostrar solo la pantalla de inicio de sesión con el botón «Continuar con Google».
 - **FE-02 — Inicio de sesión:** WHEN el usuario completa el login con Google, la app shall mostrar la pantalla de tareas sin recargar la página.
 - **FE-03 — Sesión persistente:** WHEN el usuario recarga la página con una sesión válida, la app shall entrar directo a sus tareas.
-- **FE-04 — Header:** WHILE hay sesión, el header shall mostrar el nombre y el correo que devuelve `GET /me` (y la foto si viene `picture`).
-- **FE-05 — Cerrar sesión:** WHEN el usuario pulsa «Cerrar sesión», la app shall volver a la pantalla de login y vaciar la caché de tareas.
+- **FE-04 — Header:** WHILE hay sesión, el header shall mostrar un menú de usuario (FE-34) con el nombre y el correo que devuelve `GET /me` (y la foto si viene `picture`).
+- **FE-05 — Cerrar sesión:** WHEN el usuario elige «Cerrar sesión» en el menú de usuario, la app shall volver a la pantalla de login y vaciar la caché de tareas.
 - **FE-06 — Sesión vencida:** IF el gateway responde `401` aunque se renovó el token, THEN la app shall cerrar la sesión y mostrar el login con el aviso «Tu sesión expiró».
 
 ### Lista
@@ -34,9 +34,9 @@ Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
 - **FE-12 — Completadas:** WHILE una tarea está completada, su título shall verse tachado (`line-through`).
 
 ### Crear
-- **FE-13 — Formulario:** la app shall ofrecer un formulario con título (obligatorio, 1–120 caracteres, no solo espacios) y descripción (opcional, ≤1000 caracteres), con contador de caracteres.
+- **FE-13 — Formulario:** la app shall ofrecer, dentro del diálogo «Nueva tarea» (FE-33), un formulario con título (obligatorio, 1–120 caracteres, no solo espacios) y descripción (opcional, ≤1000 caracteres), con contador de caracteres.
 - **FE-14 — Validación local:** IF el título queda vacío al recortar espacios o un campo supera su máximo, THEN la app shall mostrar el error junto al campo y no enviar la petición.
-- **FE-15 — Alta:** WHEN el gateway responde `201`, la app shall poner la tarea al inicio de la lista y vaciar el formulario.
+- **FE-15 — Alta:** WHEN el gateway responde `201`, la app shall poner la tarea al inicio de la lista y cerrar el diálogo (el formulario queda vacío para la próxima vez).
 - **FE-16 — Errores por campo:** IF el gateway responde `400` con `errors[{field,message}]`, THEN la app shall mostrar cada mensaje junto a su campo.
 
 ### Completar y eliminar
@@ -64,6 +64,11 @@ Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
   - `500`, `504` o fallo de red: «No se pudo conectar con el servidor», con opción de reintentar.
 - **FE-31 — Fallo al paginar:** IF falla la carga de una página siguiente, THEN la app shall conservar lo ya cargado y ofrecer «Reintentar» al final de la lista.
 
+### Interfaz (enmienda UI/UX)
+- **FE-32 — Barra de herramientas:** la app shall mostrar en una sola línea el buscador (ocupa el espacio libre) y el botón «Agregar tarea», también a 360 px; en pantallas estrechas el botón muestra solo el icono «+» y conserva el nombre accesible «Agregar tarea». El error de búsqueda va debajo de la línea y el listado empieza justo después.
+- **FE-33 — Diálogo de alta:** WHEN el usuario pulsa «Agregar tarea» (en la barra o en el estado vacío), la app shall abrir el diálogo modal «Nueva tarea» con el foco en el título. Los errores de la creación (por campo y del gateway: `429`, `5xx`, red) se muestran dentro del diálogo. «Cancelar» o Escape cierran el diálogo y descartan lo escrito; mientras la petición está en curso no se puede cerrar. Al cerrarse, el foco vuelve al botón que lo abrió.
+- **FE-34 — Menú de usuario:** el header shall mostrar un único botón con la foto (o las iniciales si no hay `picture`), el nombre (oculto en pantallas estrechas) y una flecha. WHEN se activa (clic, Enter, Espacio o ↓), shall abrir un menú con el nombre y el correo, un separador y la opción «Cerrar sesión», con el foco en esa opción. Escape lo cierra y devuelve el foco al botón; un clic fuera lo cierra.
+
 ## 4. Requisitos no funcionales
 
 - **NF-01 — Stack:** React + Vite + Tailwind + FontAwesome; Firebase Auth (proveedor Google) en el cliente; despliegue en Firebase Hosting.
@@ -73,27 +78,38 @@ Cada requisito tiene un ID `FE-NN` que `plan.md` y `tasks.md` deben citar.
 - **NF-05 — Accesibilidad:** controles alcanzables con teclado, etiquetas en los campos, checkbox y botones con nombre accesible, foco devuelto tras cerrar la confirmación.
 - **NF-06 — Patrones:** ≥2 patrones marcados con `// PATTERN: <Nombre> — <por qué>` (previstos: Custom Hooks, Context/Provider, Container/Presentational, Service/Repository).
 - **NF-07 — Tests:** Vitest + Testing Library cubren los criterios de la sección 6 con el gateway simulado.
+- **NF-10 — Diálogos modales:** mientras un diálogo (alta o confirmación de borrado) está abierto, Tab y Shift+Tab recorren solo sus controles y el resto de la página no es alcanzable.
 - **NF-08 — Desarrollo local:** la app funciona contra el gateway local y el emulador de Auth (`demo-task-manager`), sin tocar el proyecto real.
 
 ## 5. Pantallas (boceto)
 
 ```
-┌───────────────────────────────────────────────┐
-│ Task Manager        [foto] Ana Pérez          │
-│                     ana.perez@gmail.com [Salir]│
-├───────────────────────────────────────────────┤
-│ [🔍 Buscar una palabra…                     ] │
-│                                               │
-│ Título*        [______________________] 0/120 │
-│ Descripción    [______________________] 0/1000│
-│                                   [+ Agregar] │
-├───────────────────────────────────────────────┤
-│ [ ] Preparar demo               16-Dec-26 15:04 [🗑]│
-│     Revisar el flujo de login                 │
-│ [x] ~~Comprar café~~            15-Dec-26 09:12 [🗑]│
-│ …                                             │
-│            (cargando más… / Reintentar)       │
-└───────────────────────────────────────────────┘
+┌──────────────────────────────────────────────┐
+│ Task Manager                  [foto] Ana ▾   │
+│                    ┌───────────────────────┐ │
+│                    │ Ana Pérez             │ │
+│                    │ ana.perez@gmail.com   │ │
+│                    ├───────────────────────┤ │
+│                    │ ⎋ Cerrar sesión       │ │
+│                    └───────────────────────┘ │
+├──────────────────────────────────────────────┤
+│ Tus tareas                                   │
+│ [🔍 Buscar una palabra…      ] [+ Agregar tarea]│
+│ (error de búsqueda, si lo hay)               │
+│ ┌ [ ] Preparar demo        16-Dec-26 15:04 [🗑]┐│
+│ └     Revisar el flujo de login              ┘│
+│ ┌ [x] ~~Comprar café~~     15-Dec-26 09:12 [🗑]┐│
+│ …                                            │
+│            (cargando más… / Reintentar)      │
+└──────────────────────────────────────────────┘
+Diálogo «Nueva tarea»:
+┌────────────────────────────────────────┐
+│ Nueva tarea                            │
+│ Título*      [__________________] 0/120│
+│ Descripción  [__________________] 0/1000│
+│ (error del gateway, si lo hay)         │
+│                   [Cancelar] [Agregar] │
+└────────────────────────────────────────┘
 Login: logo + «Continuar con Google» (+ aviso si la sesión expiró).
 Confirmación: «¿Eliminar "Preparar demo"?  [Cancelar] [Eliminar]».
 ```
@@ -122,6 +138,13 @@ Confirmación: «¿Eliminar "Preparar demo"?  [Cancelar] [Eliminar]».
 | A18 | Completar una tarea con `demo` cacheado | La tarea sale completada en ambas listas | 27 |
 | A19 | Gateway `429` con `Retry-After: 30` | «Demasiadas peticiones, prueba en 30 s» | 30 |
 | A20 | Falla la página 2 | Se conserva la página 1 y aparece «Reintentar» | 31 |
+| A21 | Pantalla de tareas | Buscador y «Agregar tarea» en la misma fila; sin formulario visible | 32 |
+| A22 | Pulsar «Agregar tarea» | Se abre «Nueva tarea» con el foco en el título | 33 |
+| A23 | Alta `201` desde el diálogo | El diálogo se cierra, la tarea sale primera y el foco vuelve al botón | 15, 33 |
+| A24 | Alta con `429` o `500` | El aviso sale dentro del diálogo, que sigue abierto con lo escrito | 33 |
+| A25 | Escape o «Cancelar» en el diálogo | Se cierra sin crear; al reabrir, los campos están vacíos | 33 |
+| A26 | Abrir el menú de usuario | Muestra nombre, correo y «Cerrar sesión»; Escape lo cierra y el foco vuelve al botón | 04, 05, 34 |
+| A27 | Tab dentro de un diálogo abierto | El foco no sale del diálogo | NF-10 |
 
 ## 7. Dependencias del back-end (resueltas con el contrato 0.4.0)
 
@@ -146,3 +169,4 @@ El front se escribió contra el contrato v0.3.0 dejando previstos los cambios co
 - Al crear una tarea se descartan las búsquedas cacheadas, porque la nueva tarea podría coincidir con ellas (FE-27).
 - Caché solo en memoria (FE-28): simple y sin datos de un usuario en el disco de otro.
 - UI en español; solo los meses van en inglés, por la regla de formato de fecha.
+- Enmienda UI/UX (aprobada por el usuario): el alta pasa a un diálogo, buscador y «Agregar tarea» comparten fila para subir el listado, y el usuario y «Cerrar sesión» se agrupan en un menú desplegable.

@@ -74,8 +74,9 @@ sources/frontend/
     tasks/useTaskMutations.js useCreateTask, useToggleTask, useDeleteTask
     hooks/useDebouncedValue.js  hooks/useInfiniteScroll.js
     containers/TasksPage.jsx
-    components/  LoginScreen  Header  SearchBar  TaskForm  TaskList  TaskItem
-                 ConfirmDialog  Notice  EmptyState  (cada uno .jsx + .test.jsx)
+    components/  LoginScreen  Header  UserMenu  SearchBar  TaskForm  TaskFormDialog
+                 TaskList  TaskItem  Modal  ConfirmDialog  Notice  EmptyState
+                 (cada uno .jsx + .test.jsx)
   test/setup.js              jest-dom, IntersectionObserver falso, TZ=UTC
 ```
 
@@ -141,7 +142,25 @@ Enmienda tras integrar el back-end (spec §7 y NF-09):
 - **D16 — CI:** `.github/workflows/ci.yml` gana un job `frontend` (`npm ci`, `npx vitest run`, `npm run build`) en `sources/frontend`.
 - **D17 — Proyecto real:** crear la Web App de Firebase, activar el proveedor Google en Auth y `firebase deploy --only hosting --project gipsatest-cb903` son acciones sobre `gipsatest-cb903`: se hacen solo con confirmación explícita del usuario, igual que el despliegue del back-end.
 
-## 10. Fuera de este plan
+## 10. Enmienda UI/UX (FE-32…34, NF-10)
+
+- **D18 — `Modal` propio:** jsdom no implementa `HTMLDialogElement.showModal`, así que el modal es un componente: fondo fijo, `role="dialog"`, `aria-modal`, `aria-labelledby`; guarda el elemento con foco al abrir y lo restaura al cerrar si sigue en el DOM; Tab/Shift+Tab ciclan entre los elementos enfocables del panel (NF-10); Escape llama a `onClose` salvo con `locked`; el foco inicial va a `initialFocusRef` o al primer enfocable. `ConfirmDialog` pasa a usarlo (desaparece el `openerRef` de `TasksPage`; tras borrar con éxito el foco sigue yendo al encabezado «Tus tareas»).
+- **D19 — Alta en diálogo:** `TaskFormDialog` = `Modal` + `TaskForm`. `TaskForm` gana `onCancel` y `error` (mensaje general del gateway, mostrado con `role="alert"` encima de los botones). El formulario se monta al abrir, así que cerrar descarta lo escrito sin código extra. Al abrir y al cerrar el container llama a `create.reset()` para no arrastrar errores. `onSubmit` resuelve → cerrar; rechaza → sigue abierto. `locked` = `create.isPending`.
+- **D20 — Barra:** `TasksPage` envuelve `SearchBar` y el botón en `flex items-start gap-2`; `SearchBar` pierde su `mb-4` (el margen lo pone la fila). El botón: icono `faPlus` + texto «Agregar tarea» en `sr-only sm:not-sr-only`, de modo que a 360 px solo se ve el icono y el nombre accesible no cambia. `EmptyState` acepta `onCreate` y, sin búsqueda activa, muestra también el botón «Agregar tarea».
+- **D21 — `UserMenu`:** patrón *menu button* de WAI-ARIA: botón con `aria-haspopup="menu"`, `aria-expanded`, `aria-controls`; panel `role="menu"` con la cabecera (nombre, correo) como texto no interactivo (`role="none"`) y un `role="menuitem"` «Cerrar sesión». Enter/Espacio/↓ abren y enfocan el item; Escape y Tab cierran (Escape devuelve el foco al botón); `pointerdown` fuera cierra. Iniciales = primera letra de las dos primeras palabras de `name` (o del correo). `Header` conserva el fallback a `auth.user` si `/me` falla y el esqueleto mientras carga.
+
+Archivos nuevos: `src/components/Modal.jsx`, `src/components/TaskFormDialog.jsx`, `src/components/UserMenu.jsx` (con sus `.test.jsx`). Modificados: `ConfirmDialog`, `TaskForm`, `SearchBar`, `EmptyState`, `Header`, `TasksPage`.
+
+```js
+<Modal open labelledBy={id} onClose locked={false} initialFocusRef?>{children}</Modal>
+<TaskFormDialog open onSubmit={(v) => Promise} onClose pending fieldErrors error? />
+<TaskForm onSubmit pending fieldErrors onCancel? error? />
+<EmptyState q? onCreate? />
+<UserMenu person={User|null} onSignOut />
+```
+
+## 11. Fuera de este plan
+
 
 
 Despliegue en Firebase Hosting y configuración real de Firebase (Fase 5); GraphQL (Fase 6).
