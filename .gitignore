@@ -1,0 +1,35 @@
+# Dependencias
+node_modules/
+# Builds
+dist/
+build/
+*.tsbuildinfo
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+# Sistema y editor
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+# Grabaciones de OBS (si las guardas aquí por error)
+*.mkv
+*.mp4
+# Cobertura de pruebas
+coverage/
+# Credenciales de GCP / Firebase
+*-key.json
+service-account*.json
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+# Binarios de Go
+services/tasks/bin/
+*.exe
