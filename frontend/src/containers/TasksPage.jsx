@@ -6,12 +6,23 @@ import TaskList from '../components/TaskList.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import Notice from '../components/Notice.jsx'
 import TaskForm from '../components/TaskForm.jsx'
+import SearchBar from '../components/SearchBar.jsx'
+import { useDebouncedValue } from '../hooks/useDebouncedValue.js'
+import { normalizeSearch } from '../lib/searchQuery.js'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import { useCreateTask, useToggleTask, useDeleteTask } from '../tasks/useTaskMutations.js'
 
+const SEARCH_ERROR = 'Busca una sola palabra (letras y números)'
+
 // PATTERN: Container/Presentational — datos y estado aquí; components/ solo recibe props
 export default function TasksPage() {
-  const q = '' // la búsqueda llega en la Tarea 9
+  const [text, setText] = useState('')
+  const debounced = useDebouncedValue(text, 300)
+  const { q, valid } = normalizeSearch(debounced)
+  // Si el texto es inválido se sigue mostrando el último filtro válido, sin pedir nada
+  const [lastValidQ, setLastValidQ] = useState('')
+  if (valid && q !== lastValidQ) setLastValidQ(q)
+  const activeQ = valid ? q : lastValidQ
   const {
     tasks,
     fetchNextPage,
@@ -22,7 +33,7 @@ export default function TasksPage() {
     isError,
     error,
     refetch,
-  } = useTasks(q)
+  } = useTasks(activeQ)
 
   const create = useCreateTask()
   // 400: errores por campo (el primero de cada uno); otros errores: aviso general
@@ -99,7 +110,7 @@ export default function TasksPage() {
   } else if (isError && !isFetchNextPageError && tasks.length === 0) {
     body = <Notice kind="error" message={errorMessage(error)} onRetry={refetch} />
   } else if (tasks.length === 0) {
-    body = <EmptyState q={q} />
+    body = <EmptyState q={activeQ || undefined} />
   } else {
     body = (
       <>
@@ -118,6 +129,7 @@ export default function TasksPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
       <h1 className="mb-4 text-xl font-semibold text-slate-900">Tus tareas</h1>
+      <SearchBar value={text} onChange={setText} error={valid ? undefined : SEARCH_ERROR} />
       <TaskForm onSubmit={(v) => create.mutateAsync(v)} pending={create.isPending} fieldErrors={fieldErrors} />
       {create.isError && !isValidation && (
         <div className="mb-4">

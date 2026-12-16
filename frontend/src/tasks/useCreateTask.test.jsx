@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import TasksPage from '../containers/TasksPage.jsx'
 import { renderWithProviders } from '../../test/renderWithProviders.jsx'
@@ -58,7 +58,7 @@ describe('crear tarea', () => {
     resolve(created)
   })
 
-  it('crear descarta las búsquedas cacheadas y conserva la lista completa', async () => {
+  it('crear descarta las búsquedas inactivas y conserva la lista completa', async () => {
     const createTask = vi.fn().mockResolvedValue(created)
     const { queryClient } = renderWithProviders(<TasksPage />, {
       repository: { listTasks: listTasks(), createTask },
@@ -69,5 +69,19 @@ describe('crear tarea', () => {
     await screen.findByText('Nueva')
     expect(queryClient.getQueryData(['tasks', 'demo'])).toBeUndefined()
     expect(queryClient.getQueryData(['tasks', '']).pages[0].items[0]).toEqual(created)
+  })
+
+  it('crear con una búsqueda activa la vuelve a pedir y la vista no se vacía', async () => {
+    const createTask = vi.fn().mockResolvedValue(created)
+    const hit = { id: 'd', title: 'Demo viejo', description: '', completed: false, createdAt: '2026-12-16T09:00:00' }
+    const list = vi.fn(({ q }) => Promise.resolve({ items: [q === 'demo' ? hit : old], nextCursor: null }))
+    renderWithProviders(<TasksPage />, { repository: { listTasks: list, createTask } })
+    await screen.findByText('Vieja')
+    await userEvent.type(screen.getByLabelText('Buscar tareas'), 'demo')
+    await screen.findByText('Demo viejo')
+    list.mockClear()
+    await fill()
+    await waitFor(() => expect(list).toHaveBeenCalledWith({ q: 'demo', cursor: undefined }))
+    expect(screen.getByText('Demo viejo')).toBeInTheDocument()
   })
 })
