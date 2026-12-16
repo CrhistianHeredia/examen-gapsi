@@ -9,7 +9,7 @@ import TaskFormDialog from '../components/TaskFormDialog.jsx'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlus } from '@fortawesome/free-solid-svg-icons'
 import SearchBar from '../components/SearchBar.jsx'
-import { matchesSearch } from '../lib/searchQuery.js'
+import { matchesSearch, searchWords } from '../lib/searchQuery.js'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import { useCreateTask, useToggleTask, useDeleteTask } from '../tasks/useTaskMutations.js'
 
@@ -129,7 +129,11 @@ export default function TasksPage() {
   }
 
   const tasks = useMemo(
-    () => (filtering ? allTasks.filter((t) => matchesSearch(t, filter)) : allTasks),
+    () => {
+      if (!filtering) return allTasks
+      const words = searchWords(filter)
+      return allTasks.filter((t) => matchesSearch(t, words))
+    },
     [allTasks, filter, filtering],
   )
 
@@ -147,7 +151,12 @@ export default function TasksPage() {
     enabled: !filtering && Boolean(hasNextPage) && !isFetchingNextPage && !isFetchNextPageError,
   })
 
-  const retryNextPage = (
+  // Mientras se reintenta se oculta el botón: varios clics no gastan lecturas
+  const retryNextPage = isFetchingNextPage ? (
+    <p role="status" className="py-4 text-center text-slate-600">
+      {filtering ? 'Buscando en todas tus tareas…' : 'Cargando más…'}
+    </p>
+  ) : (
     <div className="pt-3">
       <Notice kind="error" message={errorMessage(error)} onRetry={() => fetchNextPage()} />
     </div>
@@ -159,7 +168,7 @@ export default function TasksPage() {
   } else if (isError && !isFetchNextPageError && allTasks.length === 0) {
     body = <Notice kind="error" message={errorMessage(error)} onRetry={refetch} />
   } else if (tasks.length === 0 && searchingRest) {
-    body = <p className="py-6 text-center text-slate-600">Buscando en todas tus tareas…</p>
+    body = <p role="status" className="py-6 text-center text-slate-600">Buscando en todas tus tareas…</p>
   } else if (tasks.length === 0 && isFetchNextPageError && filtering) {
     body = retryNextPage
   } else if (tasks.length === 0) {
@@ -173,9 +182,9 @@ export default function TasksPage() {
           </div>
         )}
         <TaskList tasks={tasks} onToggle={onToggle} onDelete={openDelete} togglingIds={togglingIds} />
-        {!filtering && isFetchingNextPage && <p className="py-4 text-center text-slate-600">Cargando más…</p>}
+        {!filtering && isFetchingNextPage && <p role="status" className="py-4 text-center text-slate-600">Cargando más…</p>}
         {filtering && searchingRest && (
-          <p className="py-4 text-center text-slate-600">Buscando en todas tus tareas…</p>
+          <p role="status" className="py-4 text-center text-slate-600">Buscando en todas tus tareas…</p>
         )}
         {isFetchNextPageError && retryNextPage}
         {!filtering && <div ref={sentinelRef} aria-hidden="true" className="h-1" />}

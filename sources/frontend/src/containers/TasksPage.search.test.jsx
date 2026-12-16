@@ -135,4 +135,62 @@ describe('TasksPage búsqueda en el navegador', () => {
     expect(screen.queryByText('Beta')).not.toBeInTheDocument()
     expect(listTasks).toHaveBeenCalledTimes(1)
   })
+
+  it('crear con una página automática en vuelo no pierde la tarea nueva', async () => {
+    let resolve2
+    const listTasks = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [task('1', 'Alfa')], nextCursor: 'c1' })
+      .mockReturnValueOnce(new Promise((r) => (resolve2 = r)))
+      .mockResolvedValue({ items: [task('2', 'Alfonso')], nextCursor: null })
+    const createTask = vi.fn().mockResolvedValue(task('3', 'Alfajor'))
+    renderWithProviders(<TasksPage />, { repository: { listTasks, createTask } })
+    await screen.findByText('Alfa')
+    await userEvent.type(box(), 'alf')
+    await waitFor(() => expect(listTasks).toHaveBeenCalledTimes(2))
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar tarea' }))
+    await userEvent.type(await screen.findByLabelText('Título'), 'Alfajor')
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar' }))
+    expect(await screen.findByText('Alfajor')).toBeInTheDocument()
+    resolve2({ items: [task('2', 'Alfonso')], nextCursor: null })
+    expect(await screen.findByText('Alfonso')).toBeInTheDocument()
+    expect(screen.getByText('Alfajor')).toBeInTheDocument()
+  })
+
+  it('borrar con una página automática en vuelo no la deja reaparecer', async () => {
+    let resolve2
+    const listTasks = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [task('1', 'Alfa'), task('9', 'Alfeñique')], nextCursor: 'c1' })
+      .mockReturnValueOnce(new Promise((r) => (resolve2 = r)))
+      .mockResolvedValue({ items: [task('2', 'Alfonso')], nextCursor: null })
+    const deleteTask = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<TasksPage />, { repository: { listTasks, deleteTask } })
+    await screen.findByText('Alfa')
+    await userEvent.type(box(), 'alf')
+    await waitFor(() => expect(listTasks).toHaveBeenCalledTimes(2))
+    await userEvent.click(screen.getAllByRole('button', { name: /eliminar/i })[0])
+    await userEvent.click(await screen.findByRole('button', { name: 'Eliminar' }))
+    await waitFor(() => expect(deleteTask).toHaveBeenCalledWith('1'))
+    resolve2({ items: [task('2', 'Alfonso')], nextCursor: null })
+    expect(await screen.findByText('Alfonso')).toBeInTheDocument()
+    expect(screen.queryByText('Alfa')).not.toBeInTheDocument()
+  })
+
+  it('«Reintentar» no está disponible mientras se reintenta la página', async () => {
+    let resolve3
+    const listTasks = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [task('1', 'Alfa')], nextCursor: 'c1' })
+      .mockRejectedValueOnce(new ApiError({ status: 500 }))
+      .mockReturnValueOnce(new Promise((r) => (resolve3 = r)))
+    renderWithProviders(<TasksPage />, { repository: { listTasks } })
+    await screen.findByText('Alfa')
+    await userEvent.type(box(), 'alf')
+    await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }))
+    await waitFor(() => expect(listTasks).toHaveBeenCalledTimes(3))
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Buscando en todas tus tareas…')
+    resolve3({ items: [], nextCursor: null })
+  })
 })

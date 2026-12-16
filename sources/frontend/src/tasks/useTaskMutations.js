@@ -9,7 +9,10 @@ export function useCreateTask() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input) => tasksRepository.createTask(input),
-    onSuccess: (task) => {
+    onSuccess: async (task) => {
+      // Una página en vuelo pisaría el cambio al llegar (TanStack toma las páginas al empezar):
+      // se cancela y la carga automática (D24) la vuelve a pedir
+      await queryClient.cancelQueries({ queryKey: taskKeys.list('') })
       // D3/D25: la nueva tarea va arriba de la lista completa (única caché); el filtro se recalcula solo
       queryClient.setQueryData(taskKeys.list(''), (data) => prependTask(data, task))
     },
@@ -41,12 +44,16 @@ export function useToggleTask() {
 export function useDeleteTask() {
   const { tasksRepository } = useServices()
   const queryClient = useQueryClient()
-  const remove = (id) => patchAll(queryClient, (d) => removeTask(d, id))
+  // Se cancela una página en vuelo para que no reponga la tarea borrada al llegar
+  const remove = async (id) => {
+    await queryClient.cancelQueries({ queryKey: taskKeys.list('') })
+    patchAll(queryClient, (d) => removeTask(d, id))
+  }
   return useMutation({
     mutationFn: (id) => tasksRepository.deleteTask(id),
     onSuccess: (_d, id) => remove(id),
     onError: (err, id) => {
-      if (err?.status === 404) remove(id)
+      if (err?.status === 404) return remove(id)
     },
   })
 }
